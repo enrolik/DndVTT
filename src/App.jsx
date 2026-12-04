@@ -3,7 +3,6 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   signInAnonymously,
-  signInWithCustomToken,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
@@ -24,29 +23,24 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import {
-  Sword, Shield, Scroll, Users, Map as MapIcon, Dices,
+  Sword, Shield, Scroll, Users, Dices,
   Plus, Trash2, Edit3, Eye, EyeOff, Search, Compass,
   Crown, User, Heart, Zap, Sparkles, Navigation,
-  Grid, Move, Ruler, Play, SkipForward, Check, X,
-  Copy, Upload, Link as LinkIcon, Settings, MessageSquare,
-  ChevronRight, ChevronDown, BookOpen, Skull, HelpCircle,
-  ZoomIn, ZoomOut, RotateCcw, Coins, Backpack, Award,
+  Grid, Move, Ruler, SkipForward, Check, X,
+  Copy, Upload, Settings, MessageSquare,
+  BookOpen, Skull, ZoomIn, ZoomOut, RotateCcw, Backpack, Award,
   Wand2, Flame, Pencil, Circle, Triangle, Square, Minus,
   LogOut, DoorOpen, Moon, Image as ImageIcon, Mail, Lock, KeyRound
 } from 'lucide-react';
 
 // ============================================================================
-// ИНИЦИАЛИЗАЦИЯ FIREBASE (Строго по правилам среды)
+// ИНИЦИАЛИЗАЦИЯ FIREBASE
 // ============================================================================
-const firebaseConfig = {
-  apiKey: "AIzaSyAVrtGz0518rVO6lvHb67i3lwHq4rvyehg",
-  authDomain: "arcane-table-dnd.firebaseapp.com",
-  projectId: "arcane-table-dnd",
-  storageBucket: "arcane-table-dnd.firebasestorage.app",
-  messagingSenderId: "155848196322",
-  appId: "1:155848196322:web:b29acf2182de5bf3251ebb",
-  measurementId: "G-FZ2PCVZD6P"
-};
+const firebaseConfig =
+  typeof __firebase_config !== 'undefined'
+    ? JSON.parse(__firebase_config)
+    : { apiKey: 'demo', authDomain: 'demo.firebaseapp.com', projectId: 'demo' };
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -276,12 +270,11 @@ const rollDiceFormula = (formulaStr) => {
 // ГЛАВНЫЙ КОМПОНЕНТ ПРИЛОЖЕНИЯ
 // ============================================================================
 export default function App() {
-  // Состояние аутентификации и занавеса входа (Auth Gate)
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [gateAuthenticated, setGateAuthenticated] = useState(false);
   const [virtualAccountId, setVirtualAccountId] = useState('');
-  const [authTab, setAuthTab] = useState('login'); // 'login' | 'register'
+  const [authTab, setAuthTab] = useState('login');
   const [googleFallbackOpen, setGoogleFallbackOpen] = useState(false);
   const [googleFallbackForm, setGoogleFallbackForm] = useState({
     email: '',
@@ -304,11 +297,9 @@ export default function App() {
   });
   const [isEditingProfile, setIsEditingProfile] = useState(false);
 
-  // Эффективный идентификатор пользователя (Firebase UID или виртуальный ID ручного аккаунта)
   const effectiveUid = virtualAccountId || user?.uid || '';
 
-  // Навигация и данные персонажей / хроники / бестиария
-  const [activeTab, setActiveTab] = useState('character'); // 'character' | 'lore' | 'bestiary' | 'vtt'
+  const [activeTab, setActiveTab] = useState('character');
   const [characters, setCharacters] = useState([]);
   const [activeChar, setActiveChar] = useState(null);
   const [saveStatus, setSaveStatus] = useState('saved');
@@ -326,7 +317,6 @@ export default function App() {
   const [allRoomsList, setAllRoomsList] = useState([]);
   const autoReconnectedRef = useRef(false);
 
-  // Глобальный Дайс-роллер и уведомления
   const [diceDrawerOpen, setDiceDrawerOpen] = useState(false);
   const [localRolls, setLocalRolls] = useState([]);
   const [rollFeedOpen, setRollFeedOpen] = useState(false);
@@ -368,7 +358,6 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Вход через Google аккаунт
   const handleGoogleSignIn = async () => {
     setAuthError('');
     setAuthLoading(true);
@@ -406,7 +395,6 @@ export default function App() {
         err?.code === 'auth/operation-not-allowed' ||
         err?.code === 'auth/popup-blocked'
       ) {
-        // В изолированной песочнице предпросмотра (*.scf.usercontent.goog) открываем встроенный Google-вход
         setAuthError('');
         setGoogleFallbackOpen(true);
       } else {
@@ -417,7 +405,6 @@ export default function App() {
     }
   };
 
-  // Завершение быстрого входа через Google-профиль в среде предпросмотра
   const handleGoogleFallbackSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -431,10 +418,8 @@ export default function App() {
 
     setAuthLoading(true);
     try {
-      let anonUser = auth.currentUser;
-      if (!anonUser) {
-        const anonCred = await signInAnonymously(auth);
-        anonUser = anonCred.user;
+      if (!auth.currentUser) {
+        await signInAnonymously(auth);
       }
 
       const safeKey = encodeURIComponent(emailClean).replace(/\./g, '%2E');
@@ -489,7 +474,6 @@ export default function App() {
     }
   };
 
-  // Ручная регистрация и вход по Email и паролю
   const handleManualAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -520,15 +504,12 @@ export default function App() {
         }
         setVirtualAccountId('');
       } catch (fbErr) {
-        // Fallback через облачную базу аккаунтов, если Email/Password провайдер отключён в песочнице
         if (
           fbErr?.code === 'auth/operation-not-allowed' ||
           fbErr?.code === 'auth/admin-restricted-operation'
         ) {
-          let anonUser = auth.currentUser;
-          if (!anonUser) {
-            const anonCred = await signInAnonymously(auth);
-            anonUser = anonCred.user;
+          if (!auth.currentUser) {
+            await signInAnonymously(auth);
           }
           const safeKey = encodeURIComponent(emailClean).replace(/\./g, '%2E');
           const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'manual_accounts', safeKey);
@@ -611,7 +592,6 @@ export default function App() {
     }
   };
 
-  // Выход из аккаунта обратно на занавес входа
   const handleSignOutAccount = async () => {
     try {
       window.localStorage?.removeItem(`arcane_auth_gate_${appId}`);
@@ -633,11 +613,10 @@ export default function App() {
     showToast('Вы вышли из аккаунта.');
   };
 
-  // 2. Подписка на профиль и персонажей пользователя
+  // 2. Подписка на профиль, список комнат и персонажей пользователя
   useEffect(() => {
     if (!user || !gateAuthenticated || !effectiveUid) return;
 
-    // Профиль
     const profileRef = doc(db, 'artifacts', appId, 'users', effectiveUid, 'settings', 'profile');
     const unsubProfile = onSnapshot(
       profileRef,
@@ -649,16 +628,13 @@ export default function App() {
             setCampaignCode(data.lastCampaignCode);
             setCampaignInput(data.lastCampaignCode);
           }
-          // Автоматическое восстановление постоянной сессии при повторном входе
           if (!autoReconnectedRef.current) {
             autoReconnectedRef.current = true;
             let savedRoom = data.activeRoomId || '';
             try {
               const localRoom = window.localStorage?.getItem(`arcane_vtt_room_${appId}_${effectiveUid}`);
               if (!savedRoom && localRoom) savedRoom = localRoom;
-            } catch {
-              // Игнорируем ограничения sandbox localStorage
-            }
+            } catch {}
             if (savedRoom) {
               setRoomCode(savedRoom);
               setRoomInput(savedRoom);
@@ -675,7 +651,6 @@ export default function App() {
       (err) => console.error('Ошибка чтения профиля:', err)
     );
 
-    // Подписка на список всех существующих комнат (для быстрого возврата в постоянные лобби)
     const allRoomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms');
     const unsubAllRooms = onSnapshot(
       allRoomsCol,
@@ -685,7 +660,6 @@ export default function App() {
       (err) => console.error('Ошибка списка комнат:', err)
     );
 
-    // Персонажи
     const charsCol = collection(db, 'artifacts', appId, 'users', effectiveUid, 'characters');
     const unsubChars = onSnapshot(
       charsCol,
@@ -708,7 +682,6 @@ export default function App() {
     };
   }, [user, gateAuthenticated, effectiveUid]);
 
-  // 2.5 Подписка на выбор активного персонажа из списка
   useEffect(() => {
     if (characters.length === 0) {
       setActiveChar(null);
@@ -718,11 +691,11 @@ export default function App() {
     setActiveChar(found);
   }, [characters, profile.activeCharId]);
 
-  // 3. Подписка на записи Хронологии выбранной кампании
+  // 3. Подписка на Хронологию и Бестиарий кампании
   useEffect(() => {
     if (!user || !gateAuthenticated || !campaignCode) return;
     const loreCol = collection(db, 'artifacts', appId, 'public', 'data', `lore_${campaignCode}`);
-    const unsub = onSnapshot(
+    const unsubLore = onSnapshot(
       loreCol,
       (snap) => {
         const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -731,14 +704,9 @@ export default function App() {
       },
       (err) => console.error('Ошибка чтения хроники:', err)
     );
-    return () => unsub();
-  }, [user, gateAuthenticated, campaignCode]);
 
-  // 3.5 Подписка на Бестиарий выбранной кампании
-  useEffect(() => {
-    if (!user || !gateAuthenticated || !campaignCode) return;
     const bestiaryCol = collection(db, 'artifacts', appId, 'public', 'data', `bestiary_${campaignCode}`);
-    const unsub = onSnapshot(
+    const unsubBestiary = onSnapshot(
       bestiaryCol,
       (snap) => {
         const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -747,10 +715,14 @@ export default function App() {
       },
       (err) => console.error('Ошибка чтения бестиария:', err)
     );
-    return () => unsub();
+
+    return () => {
+      unsubLore();
+      unsubBestiary();
+    };
   }, [user, gateAuthenticated, campaignCode]);
 
-  // 4. Подписка на активную комнату VTT (если пользователь в комнате)
+  // 4. Подписка на комнату VTT
   useEffect(() => {
     if (!user || !gateAuthenticated || !roomCode) {
       setRoomData(null);
@@ -802,9 +774,9 @@ export default function App() {
       unsubTokens();
       unsubLogs();
     };
-  }, [user, roomCode]);
+  }, [user, gateAuthenticated, effectiveUid, roomCode]);
 
-  // Heartbeat присутствия в постоянном лобби (отмечает онлайн-статус, не удаляя при закрытии вкладки)
+  // Heartbeat присутствия в постоянном лобби
   useEffect(() => {
     if (!user || !gateAuthenticated || !effectiveUid || !roomCode || !roomData) return;
 
@@ -816,20 +788,14 @@ export default function App() {
           [`members.${effectiveUid}.lastSeen`]: Date.now(),
           [`members.${effectiveUid}.name`]: activeChar?.name || profile.displayName
         });
-      } catch {
-        // Игнорируем, если комната уже закрыта
-      }
+      } catch {}
     };
 
     pingPresence(true);
     const interval = setInterval(() => pingPresence(true), 25000);
 
-    const handleVisibility = () => {
-      pingPresence(!document.hidden);
-    };
-    const handleBeforeUnload = () => {
-      pingPresence(false);
-    };
+    const handleVisibility = () => pingPresence(!document.hidden);
+    const handleBeforeUnload = () => pingPresence(false);
 
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('beforeunload', handleBeforeUnload);
@@ -841,9 +807,6 @@ export default function App() {
     };
   }, [user, gateAuthenticated, effectiveUid, roomCode, Boolean(roomData), activeChar?.name, profile.displayName]);
 
-  // ============================================================================
-  // ОБРАБОТЧИКИ ДАННЫХ (Профиль, Персонаж, Броски)
-  // ============================================================================
   const updateProfile = async (patch) => {
     if (!user || !effectiveUid) return;
     setProfile((prev) => ({ ...prev, ...patch }));
@@ -860,7 +823,6 @@ export default function App() {
       const charRef = doc(db, 'artifacts', appId, 'users', effectiveUid, 'characters', activeChar.id);
       await setDoc(charRef, patch, { merge: true });
 
-      // Синхронизируем имя, HP, КД и аватар с токеном в текущей комнате боя
       if (roomCode && roomData?.hostId !== effectiveUid) {
         const myTokenId = `player_${effectiveUid}_${activeChar.id}`;
         const tokenRef = doc(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${roomCode}`, myTokenId);
@@ -908,7 +870,6 @@ export default function App() {
     showToast('Персонаж удален.');
   };
 
-  // Глобальный вызов броска кубиков (отправляет в комнату VTT, если пользователь в ней)
   const triggerRoll = async (label, formula, extraMeta = null) => {
     const res = formula ? rollDiceFormula(formula) : null;
     if (formula && !res) {
@@ -938,7 +899,6 @@ export default function App() {
       showToast(`✨ Сотворено: ${label}`);
     }
 
-    // Если активна комната VTT — отправляем в общий боевой лог комнаты
     if (user && roomCode) {
       try {
         const logsCol = collection(db, 'artifacts', appId, 'public', 'data', `vtt_logs_${roomCode}`);
@@ -949,9 +909,6 @@ export default function App() {
     }
   };
 
-  // ============================================================================
-  // ЭКРАН-ЗАНАВЕС ВХОДА (показывается до авторизации через Google или Email)
-  // ============================================================================
   if (authChecking) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center p-4">
@@ -968,11 +925,9 @@ export default function App() {
   if (!gateAuthenticated) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 relative overflow-hidden flex items-center justify-center p-4">
-        {/* Атмосферный фон занавеса */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(245,158,11,0.14),_transparent_55%),radial-gradient(circle_at_bottom_right,_rgba(168,85,247,0.12),_transparent_50%)] pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-md bg-slate-900/95 backdrop-blur-xl border border-amber-500/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-          {/* Заголовок и эмблема */}
           <div className="text-center space-y-2">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
               <Dices className="w-7 h-7 text-slate-950 stroke-[2.5]" />
@@ -985,7 +940,6 @@ export default function App() {
             </p>
           </div>
 
-          {/* Способ 1: Вход через Google аккаунт */}
           <div className="space-y-3">
             {!googleFallbackOpen ? (
               <button
@@ -1061,7 +1015,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Разделитель */}
           <div className="relative flex items-center justify-center">
             <div className="border-t border-slate-800 w-full" />
             <span className="bg-slate-900 px-3 text-[11px] uppercase tracking-wider text-slate-500 shrink-0">
@@ -1070,7 +1023,6 @@ export default function App() {
             <div className="border-t border-slate-800 w-full" />
           </div>
 
-          {/* Способ 2: Ручной вход и регистрация */}
           <div className="space-y-4">
             <div className="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
               <button
@@ -1179,15 +1131,10 @@ export default function App() {
     );
   }
 
-  // ============================================================================
-  // РЕНДЕР ИНТЕРФЕЙСА
-  // ============================================================================
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 selection:text-amber-200 flex flex-col">
-      {/* ВЕРХНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ */}
       <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-          {/* Логотип */}
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center shadow-md shadow-amber-500/20">
               <Dices className="w-5 h-5 text-slate-950 stroke-[2.5]" />
@@ -1202,7 +1149,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Главные вкладки */}
           <nav className="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setActiveTab('character')}
@@ -1256,9 +1202,7 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Профиль, переключатель роли и кнопка кубов */}
           <div className="flex items-center gap-2">
-            {/* Переключатель Игрок / Мастер */}
             <button
               onClick={() =>
                 updateProfile({ role: profile.role === 'dm' ? 'player' : 'dm' })
@@ -1283,7 +1227,6 @@ export default function App() {
               )}
             </button>
 
-            {/* Кнопка профиля */}
             <button
               onClick={() => setIsEditingProfile(true)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200"
@@ -1292,7 +1235,6 @@ export default function App() {
               <Edit3 className="w-3 h-3 text-slate-400" />
             </button>
 
-            {/* Кнопка панели кубиков */}
             <button
               onClick={() => setDiceDrawerOpen(!diceDrawerOpen)}
               className="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 transition-all"
@@ -1304,7 +1246,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) */}
       {toast && (
         <div className="fixed bottom-5 left-5 z-50 bg-slate-900/95 border border-amber-500/50 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 text-sm">
           <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1312,7 +1253,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ПАНЕЛЬ ПОСЛЕДНИХ 3 БРОСКОВ КУБИКОВ (СТАЦИОНАРНАЯ, КОМПАКТНАЯ, С КНОПКОЙ ЗАКРЫТИЯ) */}
       {rollFeedOpen && localRolls.length > 0 && (
         <div className="fixed bottom-4 right-4 z-50 w-72 sm:w-80 bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-xl shadow-2xl overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 bg-slate-950/90 border-b border-slate-800">
@@ -1378,7 +1318,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ВЫДВИЖНАЯ ПАНЕЛЬ БРОСКА КУБИКОВ */}
       {diceDrawerOpen && (
         <div className="fixed top-16 right-3 sm:right-6 z-40 w-80 bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-4 space-y-3">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
@@ -1453,7 +1392,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ОСНОВНОЙ КОНТЕНТ ВКЛАДОК */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
         {activeTab === 'character' && (
           <CharacterSheetTab
@@ -1520,7 +1458,6 @@ export default function App() {
         )}
       </main>
 
-      {/* МОДАЛЬНОЕ ОКНО ПРОФИЛЯ */}
       {isEditingProfile && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
@@ -1615,7 +1552,7 @@ function CharacterSheetTab({
   onRoll,
   showToast
 }) {
-  const [sheetSubTab, setSheetSubTab] = useState('main'); // 'main' | 'spells' | 'story'
+  const [sheetSubTab, setSheetSubTab] = useState('main');
   const [newAttack, setNewAttack] = useState({ name: '', bonus: '+3', damage: '1d6+1', type: 'Колющий' });
   const [editingAttackId, setEditingAttackId] = useState(null);
   const [editingAttackData, setEditingAttackData] = useState({ name: '', bonus: '', damage: '', type: '' });
@@ -1715,7 +1652,6 @@ function CharacterSheetTab({
     showToast?.('Атака обновлена');
   };
 
-  // Расчеты магии (Сл спасброска и бонус атаки заклинанием)
   const spellAbilityKey = activeChar.spellcastingAbility || 'none';
   const spellMod = spellAbilityKey !== 'none' ? getModifier(activeChar.stats?.[spellAbilityKey]) : 0;
   const spellSaveDC = 8 + profBonus + spellMod;
@@ -1840,7 +1776,6 @@ function CharacterSheetTab({
 
   return (
     <div className="space-y-6">
-      {/* ПАНЕЛЬ ВЫБОРА ПЕРСОНАЖЕЙ ПОЛЬЗОВАТЕЛЯ */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
           {characters.map((c) => (
@@ -1887,10 +1822,8 @@ function CharacterSheetTab({
         </div>
       </div>
 
-      {/* ШАПКА ПЕРСОНАЖА: АВАТАР, ИМЯ, РАСА, КЛАСС, УРОВЕНЬ */}
       <div className="bg-slate-900 border border-amber-500/25 rounded-2xl p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
-          {/* Аватар / Токен */}
           <div className="relative group shrink-0">
             <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-950 border-2 border-amber-500/50 flex items-center justify-center overflow-hidden shadow-inner">
               {activeChar.avatar ? (
@@ -1906,7 +1839,6 @@ function CharacterSheetTab({
             </label>
           </div>
 
-          {/* Основные поля */}
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
             <div className="sm:col-span-2">
               <label className="text-[11px] uppercase tracking-wider text-slate-400">Имя Персонажа</label>
@@ -1982,7 +1914,6 @@ function CharacterSheetTab({
         </div>
       </div>
 
-      {/* ПЕРЕКЛЮЧАТЕЛЬ РАЗДЕЛОВ ЛИСТА: ПАРАМЕТРЫ / КНИГА ЗАКЛИНАНИЙ / ИСТОРИЯ */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -2028,10 +1959,8 @@ function CharacterSheetTab({
         </button>
       </div>
 
-      {/* ПОДВКЛАДКА: КНИГА ЗАКЛИНАНИЙ */}
       {sheetSubTab === 'spells' && (
         <div className="space-y-6">
-          {/* ПАРАМЕТРЫ КОЛДОВСТВА */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-4">
               <label className="text-[11px] uppercase tracking-wider text-slate-400 block mb-1.5">
@@ -2076,7 +2005,6 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          {/* ТРЕКЕР ЯЧЕЕК ЗАКЛИНАНИЙ (1–9 КРУГИ) */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-2">
@@ -2141,7 +2069,6 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          {/* ПАНЕЛЬ УПРАВЛЕНИЯ СПИСКОМ ЗАКЛИНАНИЙ */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               <button
@@ -2181,7 +2108,6 @@ function CharacterSheetTab({
             </button>
           </div>
 
-          {/* ФОРМА ДОБАВЛЕНИЯ ЗАКЛИНАНИЯ */}
           {showAddSpell && (
             <form
               onSubmit={handleAddSpell}
@@ -2307,7 +2233,6 @@ function CharacterSheetTab({
             </form>
           )}
 
-          {/* СПИСОК КАРТОЧЕК ЗАКЛИНАНИЙ */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {spellsList
               .filter((s) => spellLevelFilter === 'all' || Number(s.level) === Number(spellLevelFilter))
@@ -2411,10 +2336,8 @@ function CharacterSheetTab({
         </div>
       )}
 
-      {/* ПОДВКЛАДКА: ИСТОРИЯ, ЛИЧНОСТЬ И ВНЕШНОСТЬ */}
       {sheetSubTab === 'story' && (
         <div className="space-y-5">
-          {/* Отдельное окошко для описания внешности персонажа */}
           <div className="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
               <User className="w-4 h-4" /> Описание внешности персонажа
@@ -2451,7 +2374,6 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          {/* 4 Блока личности (Черты характера, Идеалы, Привязанности, Слабости) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
@@ -2506,7 +2428,6 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          {/* Прочие владения, Языки, Союзники и Цели */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
               <div>
@@ -2565,7 +2486,6 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          {/* Полная предыстория персонажа */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
               <Scroll className="w-4 h-4" /> История персонажа (Предыстория и Биография)
@@ -2590,10 +2510,8 @@ function CharacterSheetTab({
         </div>
       )}
 
-      {/* ОСНОВНАЯ СЕТКА ЛИСТА (3 КОЛОНКИ) */}
       {sheetSubTab === 'main' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* ЛЕВАЯ КОЛОНКА: ХАРАКТЕРИСТИКИ, СПАСБРОСКИ И НАВЫКИ (СГРУППИРОВАННЫЕ) */}
           <div className="lg:col-span-5 space-y-3.5">
             <div className="flex items-center justify-between px-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
@@ -2614,7 +2532,6 @@ function CharacterSheetTab({
                   key={ab.key}
                   className="bg-slate-900 border border-slate-800 hover:border-amber-500/35 rounded-2xl p-3.5 flex gap-3.5 transition-all"
                 >
-                  {/* Левая часть блока: сама характеристика */}
                   <div className="w-24 shrink-0 bg-slate-950/90 border border-slate-800/90 rounded-xl p-2.5 flex flex-col items-center justify-center text-center">
                     <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                       {ab.label}
@@ -2636,9 +2553,7 @@ function CharacterSheetTab({
                     />
                   </div>
 
-                  {/* Правая часть блока: Спасбросок + привязанные навыки */}
                   <div className="flex-1 flex flex-col justify-center space-y-1.5 min-w-0">
-                    {/* Строка спасброска */}
                     <div className="flex items-center justify-between px-2.5 py-1 rounded-xl bg-slate-950/80 border border-slate-800/80">
                       <button
                         onClick={() => toggleSaveProf(ab.key)}
@@ -2658,7 +2573,6 @@ function CharacterSheetTab({
                       </button>
                     </div>
 
-                    {/* Привязанные навыки */}
                     {linkedSkills.length > 0 ? (
                       <div className="space-y-1 pt-0.5">
                         {linkedSkills.map((sk) => {
@@ -2710,7 +2624,6 @@ function CharacterSheetTab({
               );
             })}
 
-            {/* Строка Пассивной Мудрости (Внимательности) под характеристиками */}
             <div className="bg-slate-900 border border-amber-500/35 rounded-2xl px-4 py-3 flex items-center justify-between shadow-md">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
@@ -2732,9 +2645,7 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          {/* ПРАВАЯ КОЛОНКА: БОЕВЫЕ ПАРАМЕТРЫ, АТАКИ, СНАРЯЖЕНИЕ И ЗАМЕТКИ */}
           <div className="lg:col-span-7 space-y-5">
-            {/* КД, Инициатива, Скорость и Бонус владения (Компактный ряд) */}
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center">
@@ -2802,7 +2713,6 @@ function CharacterSheetTab({
                 </div>
               </div>
 
-              {/* Панель Вдохновения под боевыми параметрами */}
               <div
                 className={`rounded-xl px-3.5 py-2 border flex items-center justify-between gap-2 transition-all ${
                   activeChar.inspiration
@@ -2856,7 +2766,6 @@ function CharacterSheetTab({
               </div>
             </div>
 
-            {/* Здоровье (HP), Временные хиты и Спасброски от смерти */}
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -2890,7 +2799,6 @@ function CharacterSheetTab({
                     </div>
                   </div>
 
-                  {/* Поле Временных хитов */}
                   <div className="pl-3 border-l border-slate-800">
                     <span className="text-[11px] uppercase tracking-wider text-sky-400 block">
                       Врем. хиты
@@ -2908,7 +2816,6 @@ function CharacterSheetTab({
                   </div>
                 </div>
 
-                {/* Быстрые кнопки урона/лечения (урон сначала снимает временные хиты) */}
                 <div className="flex items-center gap-1">
                   {[-5, -1, +1, +5].map((delta) => (
                     <button
@@ -2941,7 +2848,6 @@ function CharacterSheetTab({
                 </div>
               </div>
 
-              {/* Спасброски от смерти */}
               <div className="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-slate-400">Кости хитов:</span>
@@ -3000,7 +2906,6 @@ function CharacterSheetTab({
               </div>
             </div>
 
-            {/* Атаки и Заклинания */}
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                 <Sword className="w-4 h-4" /> Атаки и Боевые Действия
@@ -3156,7 +3061,6 @@ function CharacterSheetTab({
               </form>
             </div>
 
-            {/* Умения, Снаряжение и Монеты (Увеличенные авторастягиваемые блоки) */}
             <div className="space-y-4">
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
@@ -3260,7 +3164,7 @@ function LoreChronicleTab({
   showToast
 }) {
   const isDM = profile.role === 'dm';
-  const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'npc' | 'event' | 'location'
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEntryId, setSelectedEntryId] = useState('');
@@ -3293,7 +3197,6 @@ function LoreChronicleTab({
     return true;
   });
 
-  // Автоматический выбор первой записи из отфильтрованного списка
   useEffect(() => {
     if (filteredEntries.length === 0) {
       setSelectedEntryId('');
@@ -3387,7 +3290,6 @@ function LoreChronicleTab({
 
   return (
     <div className="space-y-6">
-      {/* ПАНЕЛЬ КАМПАНИИ И ФИЛЬТРОВ */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
@@ -3399,7 +3301,6 @@ function LoreChronicleTab({
             </p>
           </div>
 
-          {/* Подключение к коду кампании */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -3437,7 +3338,6 @@ function LoreChronicleTab({
           </form>
         </div>
 
-        {/* Фильтры категорий, поиск и кнопка добавления */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
@@ -3499,7 +3399,6 @@ function LoreChronicleTab({
         </div>
       </div>
 
-      {/* ДВУХКОЛОНОЧНЫЙ МАКЕТ: СПИСОК СЛЕВА + РАЗВЁРНУТЫЙ ПРОСМОТР СПРАВА */}
       {filteredEntries.length === 0 ? (
         <div className="bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl p-12 text-center space-y-2">
           <Scroll className="w-10 h-10 text-slate-600 mx-auto" />
@@ -3510,7 +3409,6 @@ function LoreChronicleTab({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* ЛЕВАЯ КОЛОНКА: СПИСОК ЗАПИСЕЙ */}
           <div className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2 max-h-[680px] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-800/80">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -3535,7 +3433,6 @@ function LoreChronicleTab({
                         : 'bg-slate-950/90 border-slate-800 hover:border-slate-700 text-slate-300'
                     }`}
                   >
-                    {/* Миниатюра изображения */}
                     <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
                       {item.image ? (
                         <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
@@ -3577,13 +3474,6 @@ function LoreChronicleTab({
                             ? 'bg-rose-500'
                             : 'bg-slate-500'
                         }`}
-                        title={
-                          item.status === 'alive'
-                            ? 'Жив'
-                            : item.status === 'dead'
-                            ? 'Мертв'
-                            : 'Неизвестно'
-                        }
                       />
                     )}
                   </button>
@@ -3592,7 +3482,6 @@ function LoreChronicleTab({
             </div>
           </div>
 
-          {/* ПРАВАЯ КОЛОНКА: РАЗВЁРНУТАЯ КАРТОЧКА ВЫБРАННОЙ ЗАПИСИ */}
           <div className="lg:col-span-8">
             {selectedEntry ? (
               (() => {
@@ -3601,7 +3490,6 @@ function LoreChronicleTab({
 
                 return (
                   <div className="bg-slate-900 border border-amber-500/30 rounded-2xl overflow-hidden shadow-2xl">
-                    {/* Крупное изображение (если загружено) */}
                     {selectedEntry.image && (
                       <div className="w-full max-h-80 bg-slate-950 border-b border-slate-800 overflow-hidden flex items-center justify-center">
                         <img
@@ -3613,7 +3501,6 @@ function LoreChronicleTab({
                     )}
 
                     <div className="p-5 sm:p-7 space-y-5">
-                      {/* Бейджи и кнопки редактирования */}
                       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-4">
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -3693,7 +3580,6 @@ function LoreChronicleTab({
                         )}
                       </div>
 
-                      {/* Развёрнутая история и описание */}
                       <div className="space-y-2">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400">
                           История, характер и хроника
@@ -3703,7 +3589,6 @@ function LoreChronicleTab({
                         </p>
                       </div>
 
-                      {/* Секретная заметка Мастера */}
                       {selectedEntry.dmSecret && (isDM || selectedEntry.authorId === user?.uid) && (
                         <div className="p-4 rounded-2xl bg-purple-950/40 border border-purple-500/35 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-purple-300">
@@ -3732,7 +3617,6 @@ function LoreChronicleTab({
         </div>
       )}
 
-      {/* МОДАЛЬНОЕ ОКНО СОЗДАНИЯ / РЕДАКТИРОВАНИЯ ЗАПИСИ ХРОНИКИ */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -3748,7 +3632,6 @@ function LoreChronicleTab({
               </button>
             </div>
 
-            {/* Загрузка изображения NPC / локации / события */}
             <div className="flex items-center gap-3.5 bg-slate-950/90 border border-slate-800 rounded-xl p-3">
               <div className="w-20 h-20 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
                 {formState.image ? (
@@ -3934,31 +3817,47 @@ function VttBattleTab({
   onRoll,
   showToast
 }) {
-  // Статус Мастера комнаты определяется строго по создателю комнаты (hostId === user.uid)
   const isRoomDM = Boolean(user?.uid && roomData?.hostId && roomData.hostId === user.uid);
   const isDmModeActive = isRoomDM && profile.role === 'dm';
   const canCreateRoom = profile.role === 'dm';
 
-  // Состояние интерактивного поля (камера, зум, инструменты, рисование AoE)
   const [pan, setPan] = useState({ x: 40, y: 40 });
   const [zoom, setZoom] = useState(1);
-  const [tool, setTool] = useState('move'); // 'move' | 'ruler' | 'freehand' | 'circle' | 'cone' | 'line' | 'square'
+  const [tool, setTool] = useState('move');
   const [drawColor, setDrawColor] = useState('#f97316');
   const [snapToGrid, setSnapToGrid] = useState(true);
 
-  // Перетаскивание карты или токена
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [draggingTokenId, setDraggingTokenId] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [localTokenPos, setLocalTokenPos] = useState({});
 
-  // Линейка и черновик рисунка / AoE шаблона
   const [rulerStart, setRulerStart] = useState(null);
   const [rulerEnd, setRulerEnd] = useState(null);
   const [activeDrawing, setActiveDrawing] = useState(null);
 
-  // Форма добавления врага / NPC Мастером (с загрузкой изображения)
+  // Реал-тайм синхронизация линейки и черновика рисования через Firestore
+  const liveRuler = roomData?.liveRuler || null;
+  const liveDrawing = roomData?.liveDrawing || null;
+  const lastLiveSyncRef = useRef(0);
+
+  const syncLiveRuler = async (payload) => {
+    if (!user || !roomCode) return;
+    try {
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', roomCode);
+      await updateDoc(roomRef, { liveRuler: payload });
+    } catch {}
+  };
+
+  const syncLiveDrawing = async (payload) => {
+    if (!user || !roomCode) return;
+    try {
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', roomCode);
+      await updateDoc(roomRef, { liveDrawing: payload });
+    } catch {}
+  };
+
   const [enemyForm, setEnemyForm] = useState({
     name: 'Гоблин',
     avatar: '',
@@ -3969,12 +3868,10 @@ function VttBattleTab({
     initiative: 12
   });
 
-  // URL карты
   const [mapUrlInput, setMapUrlInput] = useState('');
   const [selectedBestiaryId, setSelectedBestiaryId] = useState('');
   const viewportRef = useRef(null);
 
-  // Сохранение активной комнаты в профиле и localStorage (постоянная сессия)
   const persistActiveRoom = async (code) => {
     if (!user) return;
     try {
@@ -3990,8 +3887,6 @@ function VttBattleTab({
     await updateProfile({ activeRoomId: code, savedRooms: nextSaved });
   };
 
-  // Непассивный обработчик колесика мыши: полностью блокирует прокрутку страницы
-  // и масштабирует карту относительно текущей позиции курсора
   useEffect(() => {
     const el = viewportRef.current;
     if (!el || !roomCode || !roomData) return;
@@ -4027,7 +3922,6 @@ function VttBattleTab({
     };
   }, [roomCode, Boolean(roomData)]);
 
-  // Создание комнаты Мастером
   const handleCreateRoom = async () => {
     if (!user || !canCreateRoom) {
       showToast('Создавать комнаты может только пользователь в роли Мастера.');
@@ -4050,6 +3944,8 @@ function VttBattleTab({
       activeTurnIndex: 0,
       round: 1,
       drawings: [],
+      liveRuler: null,
+      liveDrawing: null,
       members: {
         [user.uid]: {
           uid: user.uid,
@@ -4068,7 +3964,6 @@ function VttBattleTab({
     showToast(`Постоянное лобби ${code} создано! Передайте код игрокам.`);
   };
 
-  // Присоединение к комнате (или возврат в сохранённое лобби)
   const joinRoomByCode = async (rawCode) => {
     if (!user || !rawCode?.trim()) return;
     const code = rawCode.trim().toUpperCase();
@@ -4082,7 +3977,6 @@ function VttBattleTab({
     const targetRoom = snap.data();
     const isHost = targetRoom.hostId === user.uid;
 
-    // Регистрируем участника в постоянном списке members лобби
     await updateDoc(roomRef, {
       [`members.${user.uid}`]: {
         uid: user.uid,
@@ -4098,7 +3992,6 @@ function VttBattleTab({
     setRoomInput(code);
     await persistActiveRoom(code);
 
-    // Если заходит не владелец комнаты и у него есть активный персонаж — создаем/обновляем его токен на карте
     if (!isHost && activeChar) {
       const tokenId = `player_${user.uid}_${activeChar.id}`;
       const tokenRef = doc(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${code}`, tokenId);
@@ -4133,7 +4026,6 @@ function VttBattleTab({
     await joinRoomByCode(roomInput);
   };
 
-  // Явный выход из лобби (удаляет игрока из members и очищает activeRoomId)
   const handleLeaveLobbyPermanently = async () => {
     if (!user || !roomCode) return;
     const code = roomCode;
@@ -4161,20 +4053,17 @@ function VttBattleTab({
     showToast('Вы вышли из лобби.');
   };
 
-  // Временный выход в меню (сессия сохраняется, можно вернуться в 1 клик)
   const handleStepOutToMenu = () => {
     setRoomCode('');
     showToast('Сессия сохранена. Вы можете вернуться в неё в любой момент.');
   };
 
-  // Обновление настроек сетки и карты в Firestore (строго только Мастер комнаты)
   const updateRoomSettings = async (patch) => {
     if (!user || !roomCode || !isRoomDM) return;
     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', roomCode);
     await updateDoc(roomRef, patch);
   };
 
-  // Загрузка файла карты с диска (сжатие на клиенте до 1400px для быстрой синхронизации)
   const handleMapFileUpload = (e) => {
     if (!isRoomDM) return;
     const file = e.target.files?.[0];
@@ -4209,7 +4098,6 @@ function VttBattleTab({
     reader.readAsDataURL(file);
   };
 
-  // Добавление токена врага / NPC Мастером
   const handleAddEnemyToken = async (e) => {
     e.preventDefault();
     if (!user || !roomCode || !isRoomDM || !enemyForm.name.trim()) return;
@@ -4233,7 +4121,6 @@ function VttBattleTab({
     showToast(`Добавлен токен: ${enemyForm.name}`);
   };
 
-  // Подстановка существа из Бестиария в форму спавна врага
   const handleSelectFromBestiary = (monsterId) => {
     setSelectedBestiaryId(monsterId);
     if (!monsterId) return;
@@ -4273,7 +4160,6 @@ function VttBattleTab({
     }
   };
 
-  // Синхронизация рисунков / AoE шаблонов на карте (доступно всем участникам лобби)
   const saveDrawingsToRoom = async (nextDrawings) => {
     if (!user || !roomCode) return;
     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', roomCode);
@@ -4301,7 +4187,6 @@ function VttBattleTab({
     await saveDrawingsToRoom(current.filter((d) => d.id !== drawingId));
   };
 
-  // Обновление параметров токена (Мастер может менять любые, игрок — только свои и без смены размера)
   const updateToken = async (tokenId, patch) => {
     if (!user || !roomCode) return;
     const target = tokens.find((t) => t.id === tokenId);
@@ -4324,7 +4209,6 @@ function VttBattleTab({
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${roomCode}`, tokenId));
   };
 
-  // Закрытие / удаление комнаты (только Мастер комнаты)
   const handleCloseRoom = async () => {
     if (!user || !roomCode || !isRoomDM) return;
     const code = roomCode;
@@ -4338,7 +4222,6 @@ function VttBattleTab({
     showToast('Лобби закрыто и удалено для всех участников.');
   };
 
-  // Сортировка участников по инициативе для трекера боя
   const sortedCombatants = [...tokens].sort((a, b) => (b.initiative || 0) - (a.initiative || 0));
 
   const nextTurn = async () => {
@@ -4353,9 +4236,6 @@ function VttBattleTab({
     await updateRoomSettings({ activeTurnIndex: nextIdx, round: nextRound });
   };
 
-  // ============================================================================
-  // КООРДИНАТЫ И ПЕРЕТАСКИВАНИЕ НА ХОЛСТЕ VTT
-  // ============================================================================
   const screenToWorld = (clientX, clientY) => {
     if (!viewportRef.current) return { x: 0, y: 0 };
     const rect = viewportRef.current.getBoundingClientRect();
@@ -4369,16 +4249,23 @@ function VttBattleTab({
     if (e.button !== 0 && e.type !== 'touchstart') return;
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    const worldPos = screenToWorld(clientX, clientY);
+    const worldPos = { x: Math.round(screenToWorld(clientX, clientY).x), y: Math.round(screenToWorld(clientX, clientY).y) };
 
     if (tool === 'ruler') {
       setRulerStart(worldPos);
       setRulerEnd(worldPos);
+      lastLiveSyncRef.current = Date.now();
+      syncLiveRuler({
+        ownerId: user?.uid || 'anon',
+        ownerName: profile.displayName,
+        start: worldPos,
+        end: worldPos
+      });
       return;
     }
 
     if (['freehand', 'circle', 'cone', 'line', 'square'].includes(tool)) {
-      setActiveDrawing({
+      const draft = {
         id: 'draw_' + Date.now().toString() + Math.random().toString(36).slice(2, 5),
         ownerId: user?.uid || 'anon',
         ownerName: profile.displayName,
@@ -4387,7 +4274,10 @@ function VttBattleTab({
         start: worldPos,
         end: worldPos,
         points: [worldPos]
-      });
+      };
+      setActiveDrawing(draft);
+      lastLiveSyncRef.current = Date.now();
+      syncLiveDrawing(draft);
       return;
     }
 
@@ -4398,7 +4288,6 @@ function VttBattleTab({
   const handlePointerDownToken = (e, token) => {
     e.stopPropagation();
     if (tool !== 'move') return;
-    // Игрок может двигать только свои токены, Мастер комнаты — любые
     if (!isRoomDM && token.ownerId !== user?.uid) {
       showToast('Вы можете перемещать только своего персонажа.');
       return;
@@ -4415,35 +4304,64 @@ function VttBattleTab({
   const handlePointerMove = (e) => {
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    const worldPos = screenToWorld(clientX, clientY);
+    const rawWorld = screenToWorld(clientX, clientY);
+    const worldPos = { x: Math.round(rawWorld.x), y: Math.round(rawWorld.y) };
 
     if (tool === 'ruler' && rulerStart) {
       setRulerEnd(worldPos);
+      const now = Date.now();
+      if (now - lastLiveSyncRef.current >= 65) {
+        lastLiveSyncRef.current = now;
+        syncLiveRuler({
+          ownerId: user?.uid || 'anon',
+          ownerName: profile.displayName,
+          start: rulerStart,
+          end: worldPos
+        });
+      }
       return;
     }
 
     if (activeDrawing) {
+      let nextDraft = null;
       if (activeDrawing.type === 'freehand') {
         const lastPt = activeDrawing.points[activeDrawing.points.length - 1];
-        if (!lastPt || Math.hypot(worldPos.x - lastPt.x, worldPos.y - lastPt.y) >= 4) {
-          setActiveDrawing((prev) => ({
-            ...prev,
+        if (!lastPt || Math.hypot(worldPos.x - lastPt.x, worldPos.y - lastPt.y) >= 6) {
+          nextDraft = {
+            ...activeDrawing,
             end: worldPos,
-            points: [...prev.points, { x: Math.round(worldPos.x), y: Math.round(worldPos.y) }]
-          }));
+            points: [...activeDrawing.points, worldPos]
+          };
+          setActiveDrawing(nextDraft);
         }
       } else {
-        setActiveDrawing((prev) => ({
-          ...prev,
-          end: { x: Math.round(worldPos.x), y: Math.round(worldPos.y) }
-        }));
+        nextDraft = {
+          ...activeDrawing,
+          end: worldPos
+        };
+        setActiveDrawing(nextDraft);
+      }
+
+      if (nextDraft) {
+        const now = Date.now();
+        if (now - lastLiveSyncRef.current >= 75) {
+          lastLiveSyncRef.current = now;
+          const compactDraft =
+            nextDraft.type === 'freehand' && nextDraft.points.length > 80
+              ? {
+                  ...nextDraft,
+                  points: nextDraft.points.filter((_, i) => i % 2 === 0 || i === nextDraft.points.length - 1)
+                }
+              : nextDraft;
+          syncLiveDrawing(compactDraft);
+        }
       }
       return;
     }
 
     if (draggingTokenId) {
-      let nx = worldPos.x - dragOffset.x;
-      let ny = worldPos.y - dragOffset.y;
+      let nx = rawWorld.x - dragOffset.x;
+      let ny = rawWorld.y - dragOffset.y;
 
       if (snapToGrid && roomData?.gridEnabled) {
         const gs = roomData.gridSize || 50;
@@ -4479,6 +4397,7 @@ function VttBattleTab({
     if (activeDrawing) {
       const finished = activeDrawing;
       setActiveDrawing(null);
+      await syncLiveDrawing(null);
       const dist = Math.hypot(
         (finished.end?.x || 0) - (finished.start?.x || 0),
         (finished.end?.y || 0) - (finished.start?.y || 0)
@@ -4492,10 +4411,10 @@ function VttBattleTab({
     if (tool === 'ruler') {
       setRulerStart(null);
       setRulerEnd(null);
+      await syncLiveRuler(null);
     }
   };
 
-  // Рендер SVG-фигуры рисунка или AoE-шаблона заклинания с подписью в футах
   const renderDrawingShape = (d, isPreview = false) => {
     if (!d || !d.start) return null;
     const gs = roomData?.gridSize || 50;
@@ -4521,7 +4440,7 @@ function VttBattleTab({
             strokeWidth="4"
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity={isPreview ? 0.75 : 0.9}
+            opacity={isPreview ? 0.8 : 0.92}
           />
         </g>
       );
@@ -4554,7 +4473,6 @@ function VttBattleTab({
     }
 
     if (d.type === 'cone') {
-      // Стандартный конус D&D 5e (угол раскрытия 53 градуса, ±26.5°)
       const angle = Math.atan2(dy, dx);
       const halfAngle = (26.5 * Math.PI) / 180;
       const x1 = sx + distPx * Math.cos(angle - halfAngle);
@@ -4672,21 +4590,20 @@ function VttBattleTab({
     });
   };
 
-  // Расчет расстояния для линейки (1 клетка = 5 футов)
+  const activeRulerStart = rulerStart || (liveRuler?.ownerId !== user?.uid ? liveRuler?.start : null);
+  const activeRulerEnd = rulerEnd || (liveRuler?.ownerId !== user?.uid ? liveRuler?.end : null);
+
   const getRulerDistance = () => {
-    if (!rulerStart || !rulerEnd) return null;
+    if (!activeRulerStart || !activeRulerEnd) return null;
     const gs = roomData?.gridSize || 50;
-    const dx = rulerEnd.x - rulerStart.x;
-    const dy = rulerEnd.y - rulerStart.y;
+    const dx = activeRulerEnd.x - activeRulerStart.x;
+    const dy = activeRulerEnd.y - activeRulerStart.y;
     const px = Math.hypot(dx, dy);
     const cells = Math.round((px / gs) * 10) / 10;
     const feet = Math.round((px / gs) * 5);
     return { cells, feet };
   };
 
-  // ============================================================================
-  // ЭКРАН ВХОДА / СОЗДАНИЯ КОМНАТЫ (если пользователь еще не в комнате)
-  // ============================================================================
   if (!roomCode || !roomData) {
     const myPersistentRooms = allRoomsList.filter(
       (r) =>
@@ -4708,7 +4625,6 @@ function VttBattleTab({
             </p>
           </div>
 
-          {/* Список постоянных лобби, в которых состоит пользователь */}
           {myPersistentRooms.length > 0 && (
             <div className="bg-slate-950/90 border border-amber-500/25 rounded-2xl p-4 space-y-2.5">
               <div className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
@@ -4756,7 +4672,6 @@ function VttBattleTab({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Блок Мастера: Создание комнаты */}
             <div
               className={`p-5 rounded-2xl border space-y-4 ${
                 canCreateRoom
@@ -4782,7 +4697,6 @@ function VttBattleTab({
               </button>
             </div>
 
-            {/* Блок Игрока: Подключение к комнате */}
             <form
               onSubmit={handleJoinRoom}
               className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4"
@@ -4817,9 +4731,6 @@ function VttBattleTab({
     );
   }
 
-  // ============================================================================
-  // АКТИВНЫЙ БОЕВОЙ СТОЛ VTT
-  // ============================================================================
   const gs = roomData.gridSize || 50;
   const gOffX = roomData.gridOffsetX || 0;
   const gOffY = roomData.gridOffsetY || 0;
@@ -4828,9 +4739,7 @@ function VttBattleTab({
 
   return (
     <div className="space-y-4">
-      {/* ВЕРХНЯЯ ПАНЕЛЬ ИНСТРУМЕНТОВ КОМНАТЫ */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-        {/* Код комнаты и роль */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 bg-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-xl">
             <span className="text-[11px] text-slate-400">Лобби:</span>
@@ -4860,7 +4769,6 @@ function VttBattleTab({
           </span>
         </div>
 
-        {/* Инструменты карты, линейки и AoE-рисования заклинаний */}
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1 gap-0.5">
             {[
@@ -4891,7 +4799,6 @@ function VttBattleTab({
             })}
           </div>
 
-          {/* Выбор цвета и очистка AoE-рисунков */}
           {['freehand', 'circle', 'cone', 'line', 'square'].includes(tool) && (
             <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl px-2 py-1">
               {AOE_COLORS.map((c) => (
@@ -4942,7 +4849,6 @@ function VttBattleTab({
           </button>
         </div>
 
-        {/* Выход из лобби / Закрытие лобби */}
         <div className="flex items-center gap-2">
           {isRoomDM ? (
             <>
@@ -4973,11 +4879,8 @@ function VttBattleTab({
         </div>
       </div>
 
-      {/* ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ VTT (ПОЛЕ + БОКОВАЯ ПАНЕЛЬ) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* ЛЕВАЯ/ЦЕНТРАЛЬНАЯ ЧАСТЬ: ТАКТИЧЕСКАЯ КАРТА (8 КОЛОНОК) */}
         <div className="lg:col-span-8 space-y-3">
-          {/* Вьюпорт карты (overscroll-contain + нативный wheel-зум без прокрутки страницы) */}
           <div
             ref={viewportRef}
             onMouseDown={handlePointerDownCanvas}
@@ -4991,7 +4894,6 @@ function VttBattleTab({
               tool !== 'move' ? 'cursor-crosshair' : isPanning ? 'cursor-grabbing' : 'cursor-grab'
             }`}
           >
-            {/* Трансформируемый мир */}
             <div
               style={{
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
@@ -5001,7 +4903,6 @@ function VttBattleTab({
               }}
               className="relative"
             >
-              {/* Фоновая карта */}
               {roomData.mapImage ? (
                 <img
                   src={roomData.mapImage}
@@ -5017,7 +4918,6 @@ function VttBattleTab({
                 </div>
               )}
 
-              {/* НАСТРАИВАЕМАЯ СЕТКА */}
               {roomData.gridEnabled && (
                 <svg
                   className="absolute inset-0 w-full h-full pointer-events-none"
@@ -5066,13 +4966,14 @@ function VttBattleTab({
                 </svg>
               )}
 
-              {/* СЛОЙ РИСУНКОВ И AOE-ШАБЛОНОВ ЗАКЛИНАНИЙ */}
               <svg className="absolute inset-0 w-full h-full pointer-events-none z-15">
                 {drawingsList.map((d) => renderDrawingShape(d, false))}
                 {activeDrawing && renderDrawingShape(activeDrawing, true)}
+                {!activeDrawing && liveDrawing && liveDrawing.ownerId !== user?.uid && (
+                  renderDrawingShape(liveDrawing, true)
+                )}
               </svg>
 
-              {/* ТОКЕНЫ НА ПОЛЕ */}
               {tokens.map((t) => {
                 const pos = localTokenPos[t.id] || { x: t.x || 100, y: t.y || 100 };
                 const tokenPx = gs * (t.size || 1);
@@ -5094,12 +4995,10 @@ function VttBattleTab({
                       canDrag && tool === 'move' ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
                     }`}
                   >
-                    {/* Подсветка активного хода */}
                     {isActiveTurn && (
                       <div className="absolute -inset-1.5 rounded-full border-2 border-amber-400 animate-ping pointer-events-none" />
                     )}
 
-                    {/* Круг токена */}
                     <div
                       style={{ borderColor: t.color || '#38bdf8' }}
                       className={`w-full h-full rounded-full border-2 bg-slate-900 overflow-hidden shadow-lg flex items-center justify-center relative ${
@@ -5123,7 +5022,6 @@ function VttBattleTab({
                       )}
                     </div>
 
-                    {/* Полоска HP и Имя над токеном */}
                     <div className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-slate-950/90 border border-slate-800 px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-200 pointer-events-none shadow">
                       {t.name}
                       <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-0.5">
@@ -5139,32 +5037,34 @@ function VttBattleTab({
                 );
               })}
 
-              {/* ЛИНЕЙКА ДИСТАНЦИИ */}
-              {tool === 'ruler' && rulerStart && rulerEnd && (
+              {activeRulerStart && activeRulerEnd && (
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
                   <line
-                    x1={rulerStart.x}
-                    y1={rulerStart.y}
-                    x2={rulerEnd.x}
-                    y2={rulerEnd.y}
+                    x1={activeRulerStart.x}
+                    y1={activeRulerStart.y}
+                    x2={activeRulerEnd.x}
+                    y2={activeRulerEnd.y}
                     stroke="#f59e0b"
                     strokeWidth="3"
                     strokeDasharray="6 4"
                   />
-                  <circle cx={rulerStart.x} cy={rulerStart.y} r="5" fill="#f59e0b" />
-                  <circle cx={rulerEnd.x} cy={rulerEnd.y} r="5" fill="#f59e0b" />
+                  <circle cx={activeRulerStart.x} cy={activeRulerStart.y} r="5" fill="#f59e0b" />
+                  <circle cx={activeRulerEnd.x} cy={activeRulerEnd.y} r="5" fill="#f59e0b" />
                 </svg>
               )}
             </div>
 
-            {/* Плашка замера линейки */}
-            {tool === 'ruler' && rulerStart && rulerEnd && (
+            {activeRulerStart && activeRulerEnd && (
               <div className="absolute top-3 left-3 bg-slate-900/95 border border-amber-500/50 px-3 py-1.5 rounded-xl text-xs font-mono text-amber-300 shadow-lg pointer-events-none">
+                {liveRuler?.ownerId && liveRuler.ownerId !== user?.uid && (
+                  <span className="text-amber-200 font-sans font-semibold mr-2">
+                    {liveRuler.ownerName || 'Игрок'}:
+                  </span>
+                )}
                 Дистанция: <strong>{getRulerDistance()?.feet} фт.</strong> ({getRulerDistance()?.cells} кл.)
               </div>
             )}
 
-            {/* Кнопки управления масштабом поверх карты */}
             <div
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
@@ -5202,15 +5102,13 @@ function VttBattleTab({
               </button>
             </div>
 
-            {/* Подсказка в углу экрана */}
             <div className="absolute bottom-3 left-3 bg-slate-950/85 border border-slate-800 px-3 py-1.5 rounded-xl text-[11px] text-slate-400 pointer-events-none">
               {tool === 'move'
                 ? 'Перетаскивайте фон для обзора • Колесико зумит карту • 1 клетка = 5 фт.'
-                : 'Зажмите и тяните по карте для рисования / замера AoE-зоны заклинания'}
+                : 'Зажмите и тяните по карте — линейка и AoE-шаблон видны всем в реальном времени'}
             </div>
           </div>
 
-          {/* ПАНЕЛЬ НАСТРОЕК КАРТЫ И СЕТКИ (ТОЛЬКО ДЛЯ МАСТЕРА В РЕЖИМЕ DM) */}
           {isDmModeActive && (
             <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-4 space-y-4">
               <div className="flex items-center justify-between">
@@ -5228,7 +5126,6 @@ function VttBattleTab({
                 </label>
               </div>
 
-              {/* Загрузка карты */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-amber-500/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors">
                   <Upload className="w-4 h-4" />
@@ -5259,7 +5156,6 @@ function VttBattleTab({
                 </div>
               </div>
 
-              {/* Параметры сетки */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-800">
                 <div>
                   <label className="text-[11px] text-slate-400 block mb-1">Тип сетки</label>
@@ -5339,9 +5235,7 @@ function VttBattleTab({
           )}
         </div>
 
-        {/* ПРАВАЯ ПАНЕЛЬ: УЧАСТНИКИ ЛОББИ, ТРЕКЕР ИНИЦИАТИВЫ, ВРАГИ И БОЕВОЙ ЧАТ (4 КОЛОНКИ) */}
         <div className="lg:col-span-4 space-y-4">
-          {/* СПИСОК УЧАСТНИКОВ ПОСТОЯННОГО ЛОББИ */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -5371,7 +5265,6 @@ function VttBattleTab({
             </div>
           </div>
 
-          {/* ТРЕКЕР ИНИЦИАТИВЫ */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
@@ -5469,7 +5362,6 @@ function VttBattleTab({
             </div>
           </div>
 
-          {/* ДОБАВЛЕНИЕ ТОКЕНОВ ВРАГОВ / NPC (ТОЛЬКО ДЛЯ МАСТЕРА В РЕЖИМЕ DM) */}
           {isDmModeActive && (
             <form
               onSubmit={handleAddEnemyToken}
@@ -5479,7 +5371,6 @@ function VttBattleTab({
                 <Skull className="w-4 h-4" /> Добавить токен врага / NPC
               </h4>
 
-              {/* Быстрый выбор существа из Бестиария */}
               <div className="bg-slate-950 border border-amber-500/30 rounded-xl p-2.5 space-y-1.5">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1">
                   <BookOpen className="w-3 h-3" /> Взять из Бестиария ({(bestiaryEntries || []).length})
@@ -5498,7 +5389,6 @@ function VttBattleTab({
                 </select>
               </div>
 
-              {/* Предпросмотр круглого токена и загрузка изображения */}
               <div className="flex items-center gap-3 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
                 <div
                   style={{ borderColor: enemyForm.color }}
@@ -5613,7 +5503,6 @@ function VttBattleTab({
             </form>
           )}
 
-          {/* ЛОГ БРОСКОВ КОМНАТЫ */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
             <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
               <MessageSquare className="w-4 h-4" /> Лог Бросков Комнаты
@@ -5706,7 +5595,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
   const [form, setForm] = useState(DEFAULT_MONSTER_FORM);
   const [newAction, setNewAction] = useState({ name: '', bonus: '+4', damage: '1d8+2', desc: '' });
 
-  // Автовыбор первого монстра при открытии или изменении списка
   useEffect(() => {
     if (bestiaryEntries.length === 0) {
       setSelectedMonsterId('');
@@ -5830,7 +5718,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* ЛЕВАЯ КОЛОНКА: СПИСОК МОНСТРОВ С КНОПКОЙ «ДОБАВИТЬ» ВВЕРХУ */}
       <div className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -5907,7 +5794,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
         </div>
       </div>
 
-      {/* ПРАВАЯ КОЛОНКА: ЛИСТ МОНСТРА ИЛИ ФОРМА СОЗДАНИЯ / РЕДАКТИРОВАНИЯ */}
       <div className="lg:col-span-8">
         {isEditing ? (
           <form
@@ -5927,7 +5813,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               </button>
             </div>
 
-            {/* Портрет и базовые параметры */}
             <div className="flex flex-col sm:flex-row gap-4 items-start">
               <div className="relative group shrink-0">
                 <div className="w-28 h-28 rounded-2xl bg-slate-950 border-2 border-rose-500/50 overflow-hidden flex items-center justify-center">
@@ -6008,7 +5893,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               </div>
             </div>
 
-            {/* Защита, Хиты, Скорость */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="text-[11px] text-slate-400 block mb-1">Класс Доспеха (КД)</label>
@@ -6050,7 +5934,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               </div>
             </div>
 
-            {/* 6 Характеристик */}
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
               {ABILITIES.map((ab) => {
                 const val = form.stats?.[ab.key] ?? 10;
@@ -6078,7 +5961,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               })}
             </div>
 
-            {/* Дополнительные свойства */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] text-slate-400 block mb-1">Спасброски и Навыки</label>
@@ -6122,7 +6004,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               </div>
             </div>
 
-            {/* Особенности и умения */}
             <div>
               <label className="text-[11px] text-slate-400 block mb-1">Особые умения и пассивные черты</label>
               <textarea
@@ -6134,7 +6015,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               />
             </div>
 
-            {/* Действия и атаки монстра */}
             <div className="space-y-2.5 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
               <span className="text-xs font-bold text-rose-400 block">Действия и Атаки существа</span>
 
@@ -6217,9 +6097,7 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
             </div>
           </form>
         ) : selectedMonster ? (
-          /* ПОЛНЫЙ СТАТБЛОК ВЫБРАННОГО МОНСТРА */
           <div className="bg-slate-900 border border-rose-500/30 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xl">
-            {/* Шапка листа монстра */}
             <div className="flex flex-col sm:flex-row gap-5 items-start justify-between border-b border-slate-800 pb-5">
               <div className="flex items-start gap-4">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-slate-950 border-2 border-rose-500/50 overflow-hidden flex items-center justify-center shrink-0 shadow-lg">
@@ -6262,7 +6140,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
                 </div>
               </div>
 
-              {/* Кнопки редактирования и удаления */}
               <div className="flex items-center gap-2 self-end sm:self-start">
                 <button
                   onClick={() => openEditForm(selectedMonster)}
@@ -6280,7 +6157,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               </div>
             </div>
 
-            {/* Характеристики монстра (кликабельные для броска проверки) */}
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
               {ABILITIES.map((ab) => {
                 const score = selectedMonster.stats?.[ab.key] ?? 10;
@@ -6304,7 +6180,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               })}
             </div>
 
-            {/* Детали существа */}
             <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1.5 text-xs text-slate-300">
               {selectedMonster.skills && (
                 <div>
@@ -6330,7 +6205,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               )}
             </div>
 
-            {/* Особые умения */}
             {selectedMonster.traits && (
               <div className="space-y-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1">
@@ -6342,7 +6216,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               </div>
             )}
 
-            {/* Действия с кнопками броска атаки и урона */}
             <div className="space-y-2.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-rose-400 border-b border-slate-800 pb-1">
                 Действия
