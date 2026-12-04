@@ -36,11 +36,14 @@ import {
 // ============================================================================
 // ИНИЦИАЛИЗАЦИЯ FIREBASE
 // ============================================================================
-const firebaseConfig =
-  typeof __firebase_config !== 'undefined'
-    ? JSON.parse(__firebase_config)
-    : { apiKey: 'demo', authDomain: 'demo.firebaseapp.com', projectId: 'demo' };
-
+const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "arcane-table-dnd.firebaseapp.com",
+  projectId: "arcane-table-dnd",
+  storageBucket: "arcane-table-dnd.firebasestorage.app",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
