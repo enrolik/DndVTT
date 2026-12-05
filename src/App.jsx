@@ -787,11 +787,15 @@ export default function App() {
     const pingPresence = async (isOnline) => {
       try {
         const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', roomCode);
-        await updateDoc(roomRef, {
+        const isHostMember = roomData.hostId === effectiveUid || roomData.members?.[effectiveUid]?.role === 'dm';
+        const patch = {
           [`members.${effectiveUid}.online`]: isOnline,
-          [`members.${effectiveUid}.lastSeen`]: Date.now(),
-          [`members.${effectiveUid}.name`]: activeChar?.name || profile.displayName
-        });
+          [`members.${effectiveUid}.lastSeen`]: Date.now()
+        };
+        if (!isHostMember) {
+          patch[`members.${effectiveUid}.name`] = activeChar?.name || profile.displayName;
+        }
+        await updateDoc(roomRef, patch);
       } catch {}
     };
 
@@ -809,7 +813,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [user, gateAuthenticated, effectiveUid, roomCode, Boolean(roomData), activeChar?.name, profile.displayName]);
+  }, [user, gateAuthenticated, effectiveUid, roomCode, Boolean(roomData), Boolean(roomData?.hostId === effectiveUid), activeChar?.name, profile.displayName]);
 
   const updateProfile = async (patch) => {
     if (!user || !effectiveUid) return;
@@ -1137,6 +1141,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 selection:text-amber-200 flex flex-col">
+      <style>{`
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+        input[type="number"] {
+          -moz-appearance: textfield;
+          appearance: textfield;
+        }
+      `}</style>
       <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -1593,7 +1608,13 @@ function CharacterSheetTab({
     10 + getModifier(activeChar.stats?.wis) + perceptionProfLevel * profBonus;
 
   const handleStatChange = (statKey, val) => {
-    const clamped = Math.max(1, Math.min(30, parseInt(val, 10) || 10));
+    if (val === '') {
+      onUpdateChar({ stats: { ...activeChar.stats, [statKey]: '' } });
+      return;
+    }
+    const parsed = parseInt(val, 10);
+    if (Number.isNaN(parsed)) return;
+    const clamped = Math.max(1, Math.min(30, parsed));
     onUpdateChar({ stats: { ...activeChar.stats, [statKey]: clamped } });
   };
 
@@ -1679,8 +1700,19 @@ function CharacterSheetTab({
   };
 
   const handleSlotMaxChange = (lvl, maxVal) => {
-    const m = Math.max(0, Math.min(9, parseInt(maxVal, 10) || 0));
     const prev = currentSlots[lvl] || { max: 0, used: 0 };
+    if (maxVal === '') {
+      onUpdateChar({
+        spellSlots: {
+          ...currentSlots,
+          [lvl]: { max: '', used: prev.used || 0 }
+        }
+      });
+      return;
+    }
+    const parsed = parseInt(maxVal, 10);
+    if (Number.isNaN(parsed)) return;
+    const m = Math.max(0, Math.min(9, parsed));
     onUpdateChar({
       spellSlots: {
         ...currentSlots,
@@ -1875,15 +1907,23 @@ function CharacterSheetTab({
             </div>
 
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Уровень (1–20)</label>
+              <label className="text-[11px] uppercase tracking-wider text-slate-400">Уровень</label>
               <input
-                type="number"
-                min={1}
-                max={20}
-                value={activeChar.level || 1}
-                onChange={(e) =>
-                  onUpdateChar({ level: Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)) })
-                }
+                type="text"
+                inputMode="numeric"
+                value={activeChar.level ?? ''}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, '');
+                  if (raw === '') {
+                    onUpdateChar({ level: '' });
+                    return;
+                  }
+                  onUpdateChar({ level: Math.max(1, Math.min(20, parseInt(raw, 10))) });
+                }}
+                onBlur={() => {
+                  if (!activeChar.level) onUpdateChar({ level: 1 });
+                }}
                 className="w-full mt-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -2036,12 +2076,15 @@ function CharacterSheetTab({
                       <div className="flex items-center gap-1 text-[11px] text-slate-400">
                         <span>Макс:</span>
                         <input
-                          type="number"
-                          min={0}
-                          max={9}
-                          value={max}
-                          onChange={(e) => handleSlotMaxChange(lvl, e.target.value)}
-                          className="w-10 py-0.5 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200"
+                          type="text"
+                          inputMode="numeric"
+                          value={slot.max ?? ''}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => handleSlotMaxChange(lvl, e.target.value.replace(/\D/g, ''))}
+                          onBlur={() => {
+                            if (slot.max === '') handleSlotMaxChange(lvl, '0');
+                          }}
+                          className="w-10 py-0.5 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 focus:outline-none focus:border-purple-500"
                         />
                       </div>
                     </div>
@@ -2377,61 +2420,6 @@ function CharacterSheetTab({
               ))}
             </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                Черты характера
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Привычки, манера речи, отношение к окружающим..."
-                value={activeChar.personalityTraits || ''}
-                onChange={(e) => onUpdateChar({ personalityTraits: e.target.value })}
-                className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                Идеалы
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Во что верит персонаж, его моральные принципы и убеждения..."
-                value={activeChar.ideals || ''}
-                onChange={(e) => onUpdateChar({ ideals: e.target.value })}
-                className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                Привязанности
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Люди, места, реликвии или клятвы, дорогие персонажу..."
-                value={activeChar.bonds || ''}
-                onChange={(e) => onUpdateChar({ bonds: e.target.value })}
-                className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-rose-400 block">
-                Слабости
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Страхи, пороки, уязвимости или тайные искушения..."
-                value={activeChar.flaws || ''}
-                onChange={(e) => onUpdateChar({ flaws: e.target.value })}
-                className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-rose-500"
-              />
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
               <div>
@@ -2521,7 +2509,6 @@ function CharacterSheetTab({
               <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
                 Характеристики, Спасброски и Навыки
               </h3>
-              <span className="text-[10px] text-slate-500">Кружок: Владение / Эксперт (x2)</span>
             </div>
 
             {ABILITIES.map((ab) => {
@@ -2548,11 +2535,14 @@ function CharacterSheetTab({
                       {formatMod(mod)}
                     </button>
                     <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={score}
-                      onChange={(e) => handleStatChange(ab.key, e.target.value)}
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.stats?.[ab.key] ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => handleStatChange(ab.key, e.target.value.replace(/\D/g, ''))}
+                      onBlur={() => {
+                        if (activeChar.stats?.[ab.key] === '') handleStatChange(ab.key, '10');
+                      }}
                       className="w-14 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-center text-xs font-mono text-slate-300 focus:outline-none focus:border-amber-500"
                     />
                   </div>
@@ -2658,9 +2648,17 @@ function CharacterSheetTab({
                     <span>КД</span>
                   </div>
                   <input
-                    type="number"
-                    value={activeChar.ac ?? 10}
-                    onChange={(e) => onUpdateChar({ ac: parseInt(e.target.value, 10) || 10 })}
+                    type="text"
+                    inputMode="numeric"
+                    value={activeChar.ac ?? ''}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, '');
+                      onUpdateChar({ ac: raw === '' ? '' : parseInt(raw, 10) });
+                    }}
+                    onBlur={() => {
+                      if (activeChar.ac === '') onUpdateChar({ ac: 10 });
+                    }}
                     className="w-14 mt-1 text-center text-lg font-extrabold bg-slate-950 border border-slate-800 rounded-lg py-0.5 text-sky-300 font-mono focus:outline-none focus:border-sky-500"
                   />
                 </div>
@@ -2692,10 +2690,17 @@ function CharacterSheetTab({
                   </div>
                   <div className="flex items-center gap-1 mt-1">
                     <input
-                      type="number"
-                      step={5}
-                      value={activeChar.speed ?? 30}
-                      onChange={(e) => onUpdateChar({ speed: parseInt(e.target.value, 10) || 30 })}
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.speed ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
+                        onUpdateChar({ speed: raw === '' ? '' : parseInt(raw, 10) });
+                      }}
+                      onBlur={() => {
+                        if (activeChar.speed === '') onUpdateChar({ speed: 30 });
+                      }}
                       className="w-14 text-center text-lg font-extrabold bg-slate-950 border border-slate-800 rounded-lg py-0.5 text-emerald-300 font-mono focus:outline-none focus:border-emerald-500"
                     />
                     <span className="text-[10px] text-slate-500">фт.</span>
@@ -2782,22 +2787,34 @@ function CharacterSheetTab({
                     </span>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <input
-                        type="number"
-                        value={activeChar.hpCurrent ?? 10}
-                        onChange={(e) =>
-                          onUpdateChar({ hpCurrent: parseInt(e.target.value, 10) || 0 })
-                        }
-                        className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-rose-500/40 text-lg font-extrabold text-rose-300 font-mono text-center"
+                        type="text"
+                        inputMode="numeric"
+                        value={activeChar.hpCurrent ?? ''}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          onUpdateChar({ hpCurrent: raw === '' ? '' : parseInt(raw, 10) });
+                        }}
+                        onBlur={() => {
+                          if (activeChar.hpCurrent === '') onUpdateChar({ hpCurrent: 0 });
+                        }}
+                        className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-rose-500/40 text-lg font-extrabold text-rose-300 font-mono text-center focus:outline-none focus:border-rose-400"
                         title="Текущие хиты"
                       />
                       <span className="text-slate-500 font-bold">/</span>
                       <input
-                        type="number"
-                        value={activeChar.hpMax ?? 10}
-                        onChange={(e) =>
-                          onUpdateChar({ hpMax: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                        }
-                        className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-base font-bold text-slate-300 font-mono text-center"
+                        type="text"
+                        inputMode="numeric"
+                        value={activeChar.hpMax ?? ''}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          onUpdateChar({ hpMax: raw === '' ? '' : Math.max(1, parseInt(raw, 10)) });
+                        }}
+                        onBlur={() => {
+                          if (!activeChar.hpMax) onUpdateChar({ hpMax: 1 });
+                        }}
+                        className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-base font-bold text-slate-300 font-mono text-center focus:outline-none focus:border-amber-500"
                         title="Максимум хитов"
                       />
                     </div>
@@ -2808,13 +2825,18 @@ function CharacterSheetTab({
                       Врем. хиты
                     </span>
                     <input
-                      type="number"
-                      min={0}
-                      value={activeChar.hpTemp ?? 0}
-                      onChange={(e) =>
-                        onUpdateChar({ hpTemp: Math.max(0, parseInt(e.target.value, 10) || 0) })
-                      }
-                      className="w-16 mt-0.5 px-2 py-0.5 rounded-lg bg-slate-950 border border-sky-500/40 text-base font-extrabold text-sky-300 font-mono text-center"
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.hpTemp ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
+                        onUpdateChar({ hpTemp: raw === '' ? '' : Math.max(0, parseInt(raw, 10)) });
+                      }}
+                      onBlur={() => {
+                        if (activeChar.hpTemp === '') onUpdateChar({ hpTemp: 0 });
+                      }}
+                      className="w-16 mt-0.5 px-2 py-0.5 rounded-lg bg-slate-950 border border-sky-500/40 text-base font-extrabold text-sky-300 font-mono text-center focus:outline-none focus:border-sky-400"
                       title="Временные хиты (снимаются первыми при получении урона)"
                     />
                   </div>
@@ -3034,31 +3056,38 @@ function CharacterSheetTab({
                 )}
               </div>
 
-              <form onSubmit={addAttack} className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2">
+              <form onSubmit={addAttack} className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2">
                 <input
                   type="text"
                   placeholder="Оружие / Заговор"
                   value={newAttack.name}
                   onChange={(e) => setNewAttack({ ...newAttack, name: e.target.value })}
-                  className="col-span-2 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                  className="col-span-2 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Тип (Рубящий...)"
+                  value={newAttack.type}
+                  onChange={(e) => setNewAttack({ ...newAttack, type: e.target.value })}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
                 />
                 <input
                   type="text"
                   placeholder="+5"
                   value={newAttack.bonus}
                   onChange={(e) => setNewAttack({ ...newAttack, bonus: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-center"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-center focus:outline-none focus:border-amber-500"
                 />
                 <input
                   type="text"
                   placeholder="1d8+3"
                   value={newAttack.damage}
                   onChange={(e) => setNewAttack({ ...newAttack, damage: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-center"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-center focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400"
+                  className="col-span-2 sm:col-span-1 px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400"
                 >
                   + Добавить
                 </button>
@@ -3094,38 +3123,81 @@ function CharacterSheetTab({
                     <Backpack className="w-4 h-4" /> Снаряжение, Инвентарь и Кошель
                   </h4>
                   <div className="flex items-center gap-2 text-xs font-mono bg-slate-950 px-3 py-1 rounded-xl border border-slate-800">
+                    <span className="text-slate-100 font-bold">ПМ:</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.currency?.pp ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
+                        onUpdateChar({
+                          currency: { ...activeChar.currency, pp: raw === '' ? '' : parseInt(raw, 10) }
+                        });
+                      }}
+                      onBlur={() => {
+                        if (activeChar.currency?.pp === '') {
+                          onUpdateChar({ currency: { ...activeChar.currency, pp: 0 } });
+                        }
+                      }}
+                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center focus:outline-none focus:border-amber-500"
+                    />
                     <span className="text-amber-400 font-bold">ЗМ:</span>
                     <input
-                      type="number"
-                      value={activeChar.currency?.gp ?? 0}
-                      onChange={(e) =>
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.currency?.gp ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
                         onUpdateChar({
-                          currency: { ...activeChar.currency, gp: parseInt(e.target.value, 10) || 0 }
-                        })
-                      }
-                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center"
+                          currency: { ...activeChar.currency, gp: raw === '' ? '' : parseInt(raw, 10) }
+                        });
+                      }}
+                      onBlur={() => {
+                        if (activeChar.currency?.gp === '') {
+                          onUpdateChar({ currency: { ...activeChar.currency, gp: 0 } });
+                        }
+                      }}
+                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center focus:outline-none focus:border-amber-500"
                     />
                     <span className="text-slate-300 font-bold">СМ:</span>
                     <input
-                      type="number"
-                      value={activeChar.currency?.sp ?? 0}
-                      onChange={(e) =>
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.currency?.sp ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
                         onUpdateChar({
-                          currency: { ...activeChar.currency, sp: parseInt(e.target.value, 10) || 0 }
-                        })
-                      }
-                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center"
+                          currency: { ...activeChar.currency, sp: raw === '' ? '' : parseInt(raw, 10) }
+                        });
+                      }}
+                      onBlur={() => {
+                        if (activeChar.currency?.sp === '') {
+                          onUpdateChar({ currency: { ...activeChar.currency, sp: 0 } });
+                        }
+                      }}
+                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center focus:outline-none focus:border-amber-500"
                     />
                     <span className="text-orange-400 font-bold">ММ:</span>
                     <input
-                      type="number"
-                      value={activeChar.currency?.cp ?? 0}
-                      onChange={(e) =>
+                      type="text"
+                      inputMode="numeric"
+                      value={activeChar.currency?.cp ?? ''}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
                         onUpdateChar({
-                          currency: { ...activeChar.currency, cp: parseInt(e.target.value, 10) || 0 }
-                        })
-                      }
-                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center"
+                          currency: { ...activeChar.currency, cp: raw === '' ? '' : parseInt(raw, 10) }
+                        });
+                      }}
+                      onBlur={() => {
+                        if (activeChar.currency?.cp === '') {
+                          onUpdateChar({ currency: { ...activeChar.currency, cp: 0 } });
+                        }
+                      }}
+                      className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center focus:outline-none focus:border-amber-500"
                     />
                   </div>
                 </div>
@@ -3840,6 +3912,9 @@ function VttBattleTab({
   const [rulerStart, setRulerStart] = useState(null);
   const [rulerEnd, setRulerEnd] = useState(null);
   const [activeDrawing, setActiveDrawing] = useState(null);
+  const [selectedDrawingId, setSelectedDrawingId] = useState(null);
+  const [editingDrawingAction, setEditingDrawingAction] = useState(null);
+  const [localDrawingOverride, setLocalDrawingOverride] = useState(null);
 
   // Реал-тайм синхронизация линейки и черновика рисования через Firestore
   const liveRuler = roomData?.liveRuler || null;
@@ -3979,14 +4054,14 @@ function VttBattleTab({
     }
 
     const targetRoom = snap.data();
-    const isHost = targetRoom.hostId === user.uid;
+    const isHost = targetRoom.hostId === user.uid || profile.role === 'dm';
 
     await updateDoc(roomRef, {
       [`members.${user.uid}`]: {
         uid: user.uid,
         name: isHost ? profile.displayName : activeChar?.name || profile.displayName,
         role: isHost ? 'dm' : 'player',
-        characterId: activeChar?.id || '',
+        characterId: isHost ? '' : activeChar?.id || '',
         joinedAt: targetRoom.members?.[user.uid]?.joinedAt || Date.now(),
         online: true
       }
@@ -4117,6 +4192,7 @@ function VttBattleTab({
       hpMax: Number(enemyForm.hp) || 10,
       ac: Number(enemyForm.ac) || 12,
       initiative: Number(enemyForm.initiative) || 10,
+      hideStats: true,
       x: 150,
       y: 150
     });
@@ -4179,8 +4255,39 @@ function VttBattleTab({
 
   const handleClearAllDrawings = async () => {
     if (!isRoomDM) return;
+    setSelectedDrawingId(null);
     await saveDrawingsToRoom([]);
     showToast('Все рисунки на карте очищены Мастером.');
+  };
+
+  const handleUndoLastDrawing = async () => {
+    const current = roomData?.drawings || [];
+    if (current.length === 0) return;
+
+    let idxToRemove = -1;
+    if (isRoomDM) {
+      idxToRemove = current.length - 1;
+    } else {
+      for (let i = current.length - 1; i >= 0; i--) {
+        if (current[i].ownerId === user?.uid) {
+          idxToRemove = i;
+          break;
+        }
+      }
+    }
+
+    if (idxToRemove === -1) {
+      showToast('У вас нет рисунков для отмены.');
+      return;
+    }
+
+    const removed = current[idxToRemove];
+    if (selectedDrawingId === removed?.id) {
+      setSelectedDrawingId(null);
+    }
+    const next = current.filter((_, idx) => idx !== idxToRemove);
+    await saveDrawingsToRoom(next);
+    showToast('Последний рисунок удалён.');
   };
 
   const handleDeleteSingleDrawing = async (drawingId) => {
@@ -4188,6 +4295,7 @@ function VttBattleTab({
     const target = current.find((d) => d.id === drawingId);
     if (!target) return;
     if (!isRoomDM && target.ownerId !== user?.uid) return;
+    if (selectedDrawingId === drawingId) setSelectedDrawingId(null);
     await saveDrawingsToRoom(current.filter((d) => d.id !== drawingId));
   };
 
@@ -4255,6 +4363,10 @@ function VttBattleTab({
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     const worldPos = { x: Math.round(screenToWorld(clientX, clientY).x), y: Math.round(screenToWorld(clientX, clientY).y) };
 
+    if (tool === 'move' && selectedDrawingId) {
+      setSelectedDrawingId(null);
+    }
+
     if (tool === 'ruler') {
       setRulerStart(worldPos);
       setRulerEnd(worldPos);
@@ -4291,18 +4403,83 @@ function VttBattleTab({
 
   const handlePointerDownToken = (e, token) => {
     e.stopPropagation();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const curPos = localTokenPos[token.id] || { x: token.x || 0, y: token.y || 0 };
+    const gsCur = roomData?.gridSize || 50;
+    const tokenPx = gsCur * (token.size || 1);
+    const tokenCenter = {
+      x: Math.round(curPos.x + tokenPx / 2),
+      y: Math.round(curPos.y + tokenPx / 2)
+    };
+
+    if (tool === 'ruler') {
+      setRulerStart(tokenCenter);
+      setRulerEnd(tokenCenter);
+      lastLiveSyncRef.current = Date.now();
+      syncLiveRuler({
+        ownerId: user?.uid || 'anon',
+        ownerName: profile.displayName,
+        start: tokenCenter,
+        end: tokenCenter
+      });
+      return;
+    }
+
+    if (['freehand', 'circle', 'cone', 'line', 'square'].includes(tool)) {
+      const worldPos = {
+        x: Math.round(screenToWorld(clientX, clientY).x),
+        y: Math.round(screenToWorld(clientX, clientY).y)
+      };
+      const draft = {
+        id: 'draw_' + Date.now().toString() + Math.random().toString(36).slice(2, 5),
+        ownerId: user?.uid || 'anon',
+        ownerName: profile.displayName,
+        type: tool,
+        color: drawColor,
+        start: worldPos,
+        end: worldPos,
+        points: [worldPos]
+      };
+      setActiveDrawing(draft);
+      lastLiveSyncRef.current = Date.now();
+      syncLiveDrawing(draft);
+      return;
+    }
+
     if (tool !== 'move') return;
     if (!isRoomDM && token.ownerId !== user?.uid) {
       showToast('Вы можете перемещать только своего персонажа.');
       return;
     }
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     const worldPos = screenToWorld(clientX, clientY);
-    const curPos = localTokenPos[token.id] || { x: token.x, y: token.y };
 
     setDraggingTokenId(token.id);
     setDragOffset({ x: worldPos.x - curPos.x, y: worldPos.y - curPos.y });
+  };
+
+  const handlePointerDownDrawing = (e, drawing, mode = 'move') => {
+    e.stopPropagation();
+    if (tool !== 'move') return;
+    if (!isRoomDM && drawing.ownerId !== user?.uid) {
+      showToast('Вы можете изменять только свои рисунки.');
+      return;
+    }
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const worldPos = {
+      x: Math.round(screenToWorld(clientX, clientY).x),
+      y: Math.round(screenToWorld(clientX, clientY).y)
+    };
+
+    setSelectedDrawingId(drawing.id);
+    setEditingDrawingAction({
+      id: drawing.id,
+      mode,
+      pointerStart: worldPos,
+      original: JSON.parse(JSON.stringify(drawing))
+    });
+    setLocalDrawingOverride(JSON.parse(JSON.stringify(drawing)));
   };
 
   const handlePointerMove = (e) => {
@@ -4310,6 +4487,38 @@ function VttBattleTab({
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     const rawWorld = screenToWorld(clientX, clientY);
     const worldPos = { x: Math.round(rawWorld.x), y: Math.round(rawWorld.y) };
+
+    if (editingDrawingAction) {
+      const { mode, pointerStart, original } = editingDrawingAction;
+      const dx = worldPos.x - pointerStart.x;
+      const dy = worldPos.y - pointerStart.y;
+      let updated = { ...original };
+
+      if (mode === 'move') {
+        updated.start = { x: original.start.x + dx, y: original.start.y + dy };
+        updated.end = { x: (original.end?.x ?? original.start.x) + dx, y: (original.end?.y ?? original.start.y) + dy };
+        if (Array.isArray(original.points)) {
+          updated.points = original.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy }));
+        }
+      } else if (mode === 'resize') {
+        if (original.type === 'freehand' && Array.isArray(original.points) && original.points.length > 0) {
+          const origEnd = original.end || original.points[original.points.length - 1];
+          const origDist = Math.max(10, Math.hypot(origEnd.x - original.start.x, origEnd.y - original.start.y));
+          const newDist = Math.max(10, Math.hypot(worldPos.x - original.start.x, worldPos.y - original.start.y));
+          const scale = newDist / origDist;
+          updated.points = original.points.map((pt) => ({
+            x: Math.round(original.start.x + (pt.x - original.start.x) * scale),
+            y: Math.round(original.start.y + (pt.y - original.start.y) * scale)
+          }));
+          updated.end = updated.points[updated.points.length - 1];
+        } else {
+          updated.end = { x: worldPos.x, y: worldPos.y };
+        }
+      }
+
+      setLocalDrawingOverride(updated);
+      return;
+    }
 
     if (tool === 'ruler' && rulerStart) {
       setRulerEnd(worldPos);
@@ -4385,6 +4594,17 @@ function VttBattleTab({
   };
 
   const handlePointerUp = async () => {
+    if (editingDrawingAction) {
+      const finishedEdit = localDrawingOverride;
+      setEditingDrawingAction(null);
+      setLocalDrawingOverride(null);
+      if (finishedEdit) {
+        const current = roomData?.drawings || [];
+        const nextList = current.map((item) => (item.id === finishedEdit.id ? finishedEdit : item));
+        await saveDrawingsToRoom(nextList);
+      }
+      return;
+    }
     if (draggingTokenId) {
       const finalPos = localTokenPos[draggingTokenId];
       const id = draggingTokenId;
@@ -4409,6 +4629,7 @@ function VttBattleTab({
       if (finished.type === 'freehand' ? finished.points.length > 1 : dist > 6) {
         const current = roomData?.drawings || [];
         await saveDrawingsToRoom([...current.slice(-39), finished]);
+        setSelectedDrawingId(finished.id);
       }
     }
     setIsPanning(false);
@@ -4419,7 +4640,8 @@ function VttBattleTab({
     }
   };
 
-  const renderDrawingShape = (d, isPreview = false) => {
+  const renderDrawingShape = (rawD, isPreview = false) => {
+    const d = !isPreview && localDrawingOverride?.id === rawD.id ? localDrawingOverride : rawD;
     if (!d || !d.start) return null;
     const gs = roomData?.gridSize || 50;
     const sx = d.start.x;
@@ -4431,47 +4653,129 @@ function VttBattleTab({
     const distPx = Math.hypot(dx, dy);
     const distFeet = Math.round((distPx / gs) * 5);
     const color = d.color || '#f97316';
-    const canDelete = !isPreview && (isRoomDM || d.ownerId === user?.uid);
+    const canEdit = !isPreview && tool === 'move' && (isRoomDM || d.ownerId === user?.uid);
+    const isSelected = !isPreview && selectedDrawingId === d.id && canEdit;
+
+    let handleX = ex;
+    let handleY = ey;
+    if (d.type === 'freehand' && Array.isArray(d.points) && d.points.length > 0) {
+      const lastPt = d.points[d.points.length - 1];
+      handleX = lastPt.x;
+      handleY = lastPt.y;
+    }
+
+    const renderEditControls = () => {
+      if (!isSelected) return null;
+      return (
+        <g>
+          <line
+            x1={sx}
+            y1={sy}
+            x2={handleX}
+            y2={handleY}
+            stroke="#ffffff"
+            strokeWidth="1.5"
+            strokeDasharray="4 3"
+            opacity="0.7"
+          />
+          <g
+            transform={`translate(${sx}, ${sy})`}
+            onMouseDown={(e) => handlePointerDownDrawing(e, d, 'move')}
+            onTouchStart={(e) => handlePointerDownDrawing(e, d, 'move')}
+            className="cursor-move"
+          >
+            <circle r="10" fill="#0f172a" stroke="#f59e0b" strokeWidth="2.5" />
+            <circle r="3.5" fill="#f59e0b" />
+          </g>
+          <g
+            transform={`translate(${handleX}, ${handleY})`}
+            onMouseDown={(e) => handlePointerDownDrawing(e, d, 'resize')}
+            onTouchStart={(e) => handlePointerDownDrawing(e, d, 'resize')}
+            className="cursor-nwse-resize"
+          >
+            <circle r="10" fill="#0f172a" stroke="#38bdf8" strokeWidth="2.5" />
+            <circle r="3.5" fill="#38bdf8" />
+          </g>
+          <g
+            transform={`translate(${sx + 22}, ${sy - 22})`}
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              handleDeleteSingleDrawing(d.id);
+            }}
+            onTouchStart={(e) => {
+              e.stopPropagation();
+              handleDeleteSingleDrawing(d.id);
+            }}
+            className="cursor-pointer"
+          >
+            <circle r="10" fill="#9f1239" stroke="#fda4af" strokeWidth="1.5" />
+            <text x="0" y="4" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="bold">
+              ×
+            </text>
+          </g>
+        </g>
+      );
+    };
 
     if (d.type === 'freehand') {
       const pts = (d.points || []).map((p) => `${p.x},${p.y}`).join(' ');
       return (
-        <g key={d.id} onClick={() => canDelete && handleDeleteSingleDrawing(d.id)}>
+        <g
+          key={d.id}
+          onMouseDown={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          onTouchStart={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          className={canEdit ? 'cursor-move pointer-events-auto' : 'pointer-events-none'}
+        >
+          <polyline
+            points={pts}
+            fill="none"
+            stroke="transparent"
+            strokeWidth="16"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
           <polyline
             points={pts}
             fill="none"
             stroke={color}
-            strokeWidth="4"
+            strokeWidth={isSelected ? '5.5' : '4'}
             strokeLinecap="round"
             strokeLinejoin="round"
             opacity={isPreview ? 0.8 : 0.92}
           />
+          {renderEditControls()}
         </g>
       );
     }
 
     if (d.type === 'circle') {
       return (
-        <g key={d.id}>
+        <g
+          key={d.id}
+          onMouseDown={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          onTouchStart={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          className={canEdit ? 'cursor-move pointer-events-auto' : 'pointer-events-none'}
+        >
           <circle
             cx={sx}
             cy={sy}
             r={distPx}
             fill={color}
-            fillOpacity={0.22}
-            stroke={color}
-            strokeWidth="2.5"
+            fillOpacity={isSelected ? 0.3 : 0.22}
+            stroke={isSelected ? '#ffffff' : color}
+            strokeWidth={isSelected ? '3' : '2.5'}
             strokeDasharray={isPreview ? '6 4' : undefined}
           />
           <circle cx={sx} cy={sy} r="4" fill={color} />
           {distFeet > 0 && (
-            <g transform={`translate(${sx}, ${sy - distPx - 12})`}>
+            <g transform={`translate(${sx}, ${sy - distPx - 12})`} className="pointer-events-none">
               <rect x="-46" y="-11" width="92" height="20" rx="5" fill="#0f172a" stroke={color} />
               <text x="0" y="3" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="monospace">
                 R: {distFeet} фт. (Ø{distFeet * 2})
               </text>
             </g>
           )}
+          {renderEditControls()}
         </g>
       );
     }
@@ -4484,38 +4788,49 @@ function VttBattleTab({
       const x2 = sx + distPx * Math.cos(angle + halfAngle);
       const y2 = sy + distPx * Math.sin(angle + halfAngle);
       return (
-        <g key={d.id}>
+        <g
+          key={d.id}
+          onMouseDown={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          onTouchStart={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          className={canEdit ? 'cursor-move pointer-events-auto' : 'pointer-events-none'}
+        >
           <polygon
             points={`${sx},${sy} ${x1},${y1} ${x2},${y2}`}
             fill={color}
-            fillOpacity={0.25}
-            stroke={color}
-            strokeWidth="2.5"
+            fillOpacity={isSelected ? 0.33 : 0.25}
+            stroke={isSelected ? '#ffffff' : color}
+            strokeWidth={isSelected ? '3' : '2.5'}
             strokeDasharray={isPreview ? '6 4' : undefined}
           />
           {distFeet > 0 && (
-            <g transform={`translate(${ex}, ${ey - 14})`}>
+            <g transform={`translate(${ex}, ${ey - 14})`} className="pointer-events-none">
               <rect x="-38" y="-11" width="76" height="20" rx="5" fill="#0f172a" stroke={color} />
               <text x="0" y="3" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="monospace">
                 Конус {distFeet} фт.
               </text>
             </g>
           )}
+          {renderEditControls()}
         </g>
       );
     }
 
     if (d.type === 'line') {
       return (
-        <g key={d.id}>
+        <g
+          key={d.id}
+          onMouseDown={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          onTouchStart={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          className={canEdit ? 'cursor-move pointer-events-auto' : 'pointer-events-none'}
+        >
           <line
             x1={sx}
             y1={sy}
             x2={ex}
             y2={ey}
             stroke={color}
-            strokeWidth={Math.max(6, gs * 0.2)}
-            strokeOpacity={0.35}
+            strokeWidth={Math.max(12, gs * 0.25)}
+            strokeOpacity={isSelected ? 0.45 : 0.35}
             strokeLinecap="round"
           />
           <line
@@ -4523,18 +4838,19 @@ function VttBattleTab({
             y1={sy}
             x2={ex}
             y2={ey}
-            stroke={color}
-            strokeWidth="2.5"
+            stroke={isSelected ? '#ffffff' : color}
+            strokeWidth={isSelected ? '3' : '2.5'}
             strokeDasharray={isPreview ? '6 4' : undefined}
           />
           {distFeet > 0 && (
-            <g transform={`translate(${(sx + ex) / 2}, ${(sy + ey) / 2 - 14})`}>
+            <g transform={`translate(${(sx + ex) / 2}, ${(sy + ey) / 2 - 14})`} className="pointer-events-none">
               <rect x="-36" y="-11" width="72" height="20" rx="5" fill="#0f172a" stroke={color} />
               <text x="0" y="3" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="monospace">
                 Луч {distFeet} фт.
               </text>
             </g>
           )}
+          {renderEditControls()}
         </g>
       );
     }
@@ -4547,26 +4863,32 @@ function VttBattleTab({
       const wFeet = Math.round((rw / gs) * 5);
       const hFeet = Math.round((rh / gs) * 5);
       return (
-        <g key={d.id}>
+        <g
+          key={d.id}
+          onMouseDown={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          onTouchStart={(e) => canEdit && handlePointerDownDrawing(e, d, 'move')}
+          className={canEdit ? 'cursor-move pointer-events-auto' : 'pointer-events-none'}
+        >
           <rect
             x={rx}
             y={ry}
             width={rw}
             height={rh}
             fill={color}
-            fillOpacity={0.22}
-            stroke={color}
-            strokeWidth="2.5"
+            fillOpacity={isSelected ? 0.3 : 0.22}
+            stroke={isSelected ? '#ffffff' : color}
+            strokeWidth={isSelected ? '3' : '2.5'}
             strokeDasharray={isPreview ? '6 4' : undefined}
           />
           {(wFeet > 0 || hFeet > 0) && (
-            <g transform={`translate(${rx + rw / 2}, ${ry - 12})`}>
+            <g transform={`translate(${rx + rw / 2}, ${ry - 12})`} className="pointer-events-none">
               <rect x="-42" y="-11" width="84" height="20" rx="5" fill="#0f172a" stroke={color} />
               <text x="0" y="3" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="monospace">
                 {wFeet}×{hFeet} фт.
               </text>
             </g>
           )}
+          {renderEditControls()}
         </g>
       );
     }
@@ -4637,7 +4959,9 @@ function VttBattleTab({
               <div className="space-y-2">
                 {myPersistentRooms.map((r) => {
                   const isOwner = r.hostId === user?.uid;
-                  const membersCount = Object.keys(r.members || {}).length;
+                  const membersCount = Object.values(r.members || {}).filter(
+                    (m) => m.uid !== r.hostId && m.role !== 'dm'
+                  ).length;
                   return (
                     <div
                       key={r.code}
@@ -4659,7 +4983,7 @@ function VttBattleTab({
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          Ведущий: {r.hostName || 'Мастер'} • Участников: {membersCount}
+                          Ведущий: {r.hostName || 'Мастер'} • Игроков: {membersCount}
                         </p>
                       </div>
                       <button
@@ -4739,7 +5063,9 @@ function VttBattleTab({
   const gOffX = roomData.gridOffsetX || 0;
   const gOffY = roomData.gridOffsetY || 0;
   const drawingsList = roomData.drawings || [];
-  const membersList = Object.values(roomData.members || {});
+  const membersList = Object.values(roomData.members || {}).filter(
+    (m) => m.uid !== roomData.hostId && m.role !== 'dm'
+  );
 
   return (
     <div className="space-y-4">
@@ -4822,6 +5148,13 @@ function VttBattleTab({
 
           {drawingsList.length > 0 && (
             <div className="flex items-center gap-1">
+              <button
+                onClick={handleUndoLastDrawing}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300"
+                title="Убрать последний нарисованный элемент"
+              >
+                Убрать последний
+              </button>
               <button
                 onClick={handleClearMyDrawings}
                 className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300"
@@ -4984,6 +5317,8 @@ function VttBattleTab({
                 const hpPct = Math.max(0, Math.min(100, ((t.hpCurrent || 0) / (t.hpMax || 1)) * 100));
                 const isActiveTurn = sortedCombatants[roomData.activeTurnIndex || 0]?.id === t.id;
                 const canDrag = isRoomDM || t.ownerId === user?.uid;
+                const isStatsHiddenForPlayer =
+                  !isRoomDM && t.type === 'enemy' && (t.hideStats ?? true);
 
                 return (
                   <div
@@ -4996,7 +5331,11 @@ function VttBattleTab({
                       height: `${tokenPx}px`
                     }}
                     className={`absolute top-0 left-0 group ${
-                      canDrag && tool === 'move' ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+                      tool === 'ruler'
+                        ? 'cursor-crosshair'
+                        : canDrag && tool === 'move'
+                        ? 'cursor-grab active:cursor-grabbing'
+                        : 'cursor-default'
                     }`}
                   >
                     {isActiveTurn && (
@@ -5028,14 +5367,16 @@ function VttBattleTab({
 
                     <div className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-slate-950/90 border border-slate-800 px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-200 pointer-events-none shadow">
                       {t.name}
-                      <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-0.5">
-                        <div
-                          style={{ width: `${hpPct}%` }}
-                          className={`h-full ${
-                            hpPct > 50 ? 'bg-emerald-500' : hpPct > 25 ? 'bg-amber-500' : 'bg-rose-500'
-                          }`}
-                        />
-                      </div>
+                      {!isStatsHiddenForPlayer && (
+                        <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-0.5">
+                          <div
+                            style={{ width: `${hpPct}%` }}
+                            className={`h-full ${
+                              hpPct > 50 ? 'bg-emerald-500' : hpPct > 25 ? 'bg-amber-500' : 'bg-rose-500'
+                            }`}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -5108,8 +5449,10 @@ function VttBattleTab({
 
             <div className="absolute bottom-3 left-3 bg-slate-950/85 border border-slate-800 px-3 py-1.5 rounded-xl text-[11px] text-slate-400 pointer-events-none">
               {tool === 'move'
-                ? 'Перетаскивайте фон для обзора • Колесико зумит карту • 1 клетка = 5 фт.'
-                : 'Зажмите и тяните по карте — линейка и AoE-шаблон видны всем в реальном времени'}
+                ? 'Нажмите на рисунок, чтобы переместить или изменить размер • 1 клетка = 5 фт.'
+                : tool === 'ruler'
+                ? 'Тяните от любого токена или точки на карте, чтобы измерить дистанцию в футах'
+                : 'Зажмите и тяните по карте — AoE-шаблон виден всем в реальном времени'}
             </div>
           </div>
 
@@ -5243,29 +5586,32 @@ function VttBattleTab({
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-amber-400" /> Участники лобби ({membersList.length})
+                <Users className="w-3.5 h-3.5 text-amber-400" /> Игроки в лобби ({membersList.length})
               </h4>
               <span className="text-[10px] text-slate-500">Постоянная сессия</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {membersList.map((m) => {
-                const isOnline = m.online && Date.now() - (m.lastSeen || 0) < 60000;
-                return (
-                  <div
-                    key={m.uid}
-                    className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs flex items-center gap-1.5"
-                    title={isOnline ? 'В сети' : 'Офлайн (остаётся в лобби)'}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        isOnline ? 'bg-emerald-400' : 'bg-slate-600'
-                      }`}
-                    />
-                    <span className="text-slate-200 font-medium">{m.name}</span>
-                    {m.role === 'dm' && <Crown className="w-3 h-3 text-amber-400" />}
-                  </div>
-                );
-              })}
+              {membersList.length === 0 ? (
+                <span className="text-xs text-slate-500 italic">Игроки ещё не подключились</span>
+              ) : (
+                membersList.map((m) => {
+                  const isOnline = m.online && Date.now() - (m.lastSeen || 0) < 60000;
+                  return (
+                    <div
+                      key={m.uid}
+                      className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs flex items-center gap-1.5"
+                      title={isOnline ? 'В сети' : 'Офлайн (остаётся в лобби)'}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          isOnline ? 'bg-emerald-400' : 'bg-slate-600'
+                        }`}
+                      />
+                      <span className="text-slate-200 font-medium">{m.name}</span>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -5294,11 +5640,13 @@ function VttBattleTab({
                 sortedCombatants.map((c, idx) => {
                   const isTurn = idx === (roomData.activeTurnIndex || 0);
                   const canEdit = isRoomDM || c.ownerId === user?.uid;
+                  const isEnemy = c.type === 'enemy';
+                  const isStatsHidden = isEnemy && (c.hideStats ?? true);
 
                   return (
                     <div
                       key={c.id}
-                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all relative ${
                         isTurn
                           ? 'bg-amber-500/15 border-amber-500 text-amber-100'
                           : 'bg-slate-950 border-slate-800 text-slate-300'
@@ -5306,11 +5654,23 @@ function VttBattleTab({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <input
-                          type="number"
+                          type="text"
+                          inputMode="numeric"
                           disabled={!canEdit}
-                          value={c.initiative ?? 10}
-                          onChange={(e) => updateToken(c.id, { initiative: parseInt(e.target.value, 10) || 0 })}
-                          className="w-10 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs font-bold text-amber-400 disabled:opacity-70"
+                          value={c.initiative ?? ''}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/[^0-9-]/g, '');
+                            updateToken(c.id, {
+                              initiative: raw === '' || raw === '-' ? raw : parseInt(raw, 10)
+                            });
+                          }}
+                          onBlur={() => {
+                            if (c.initiative === '' || c.initiative === '-') {
+                              updateToken(c.id, { initiative: 0 });
+                            }
+                          }}
+                          className="w-10 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs font-bold text-amber-400 disabled:opacity-70 focus:outline-none focus:border-amber-500"
                           title="Инициатива"
                         />
                         {c.avatar ? (
@@ -5330,24 +5690,64 @@ function VttBattleTab({
                         )}
                         <div className="truncate">
                           <div className="text-xs font-bold truncate">{c.name}</div>
-                          <div className="text-[10px] text-slate-400">КД: {c.ac || 10}</div>
+                          <div className="text-[10px] text-slate-400">
+                            КД: {!isRoomDM && isStatsHidden ? '???' : c.ac || 10}
+                          </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="flex items-center gap-1 bg-slate-900 px-1.5 py-0.5 rounded-lg border border-slate-800 text-xs font-mono">
-                          <Heart className="w-3 h-3 text-rose-400" />
-                          <input
-                            type="number"
-                            disabled={!canEdit}
-                            value={c.hpCurrent ?? 10}
-                            onChange={(e) =>
-                              updateToken(c.id, { hpCurrent: parseInt(e.target.value, 10) || 0 })
+                        {!isRoomDM && isStatsHidden ? (
+                          <div className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-500">
+                            <Heart className="w-3 h-3 text-slate-600" />
+                            <span>???</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1 bg-slate-900 px-1.5 py-0.5 rounded-lg border border-slate-800 text-xs font-mono">
+                            <Heart className="w-3 h-3 text-rose-400" />
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              disabled={!canEdit}
+                              value={c.hpCurrent ?? ''}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(/\D/g, '');
+                                updateToken(c.id, {
+                                  hpCurrent: raw === '' ? '' : parseInt(raw, 10)
+                                });
+                              }}
+                              onBlur={() => {
+                                if (c.hpCurrent === '') updateToken(c.id, { hpCurrent: 0 });
+                              }}
+                              className="w-9 bg-transparent text-center font-bold text-rose-300 disabled:opacity-70 focus:outline-none"
+                            />
+                            <span className="text-slate-600">/{c.hpMax}</span>
+                          </div>
+                        )}
+
+                        {isRoomDM && isEnemy && (
+                          <button
+                            type="button"
+                            onClick={() => updateToken(c.id, { hideStats: !isStatsHidden })}
+                            className={`p-1 rounded-lg border transition-colors ${
+                              isStatsHidden
+                                ? 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-300'
+                                : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
+                            }`}
+                            title={
+                              isStatsHidden
+                                ? 'КД и ХП скрыты от игроков (нажмите, чтобы показать)'
+                                : 'КД и ХП видны игрокам (нажмите, чтобы скрыть)'
                             }
-                            className="w-9 bg-transparent text-center font-bold text-rose-300 disabled:opacity-70"
-                          />
-                          <span className="text-slate-600">/{c.hpMax}</span>
-                        </div>
+                          >
+                            {isStatsHidden ? (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
 
                         {isRoomDM && (
                           <button
@@ -5444,10 +5844,36 @@ function VttBattleTab({
                 <div>
                   <label className="text-[10px] text-slate-400 block">Хиты (HP)</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     value={enemyForm.hp}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, hp: e.target.value })}
-                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setEnemyForm({ ...enemyForm, hp: e.target.value.replace(/\D/g, '') })}
+                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-400 block">Класс Доспеха</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={enemyForm.ac}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setEnemyForm({ ...enemyForm, ac: e.target.value.replace(/\D/g, '') })}
+                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-400 block">Инициатива</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={enemyForm.initiative}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      setEnemyForm({ ...enemyForm, initiative: e.target.value.replace(/[^0-9-]/g, '') })
+                    }
+                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
@@ -5901,10 +6327,23 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
               <div>
                 <label className="text-[11px] text-slate-400 block mb-1">Класс Доспеха (КД)</label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   value={form.ac}
-                  onChange={(e) => setForm({ ...form, ac: e.target.value })}
-                  className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-sky-300"
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setForm({ ...form, ac: e.target.value.replace(/\D/g, '') })}
+                  className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-sky-300 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">Хиты (HP)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={form.hp}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setForm({ ...form, hp: e.target.value.replace(/\D/g, '') })}
+                  className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-rose-300 focus:outline-none focus:border-amber-500"
                 />
               </div>
               <div>
@@ -5945,17 +6384,26 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
                   <div key={ab.key} className="bg-slate-950 border border-slate-800 rounded-xl p-2 text-center">
                     <span className="text-[10px] font-bold text-slate-400 block">{ab.short}</span>
                     <input
-                      type="number"
-                      min={1}
-                      max={30}
+                      type="text"
+                      inputMode="numeric"
                       value={val}
-                      onChange={(e) =>
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
                         setForm({
                           ...form,
-                          stats: { ...form.stats, [ab.key]: parseInt(e.target.value, 10) || 10 }
-                        })
-                      }
-                      className="w-full mt-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-sm font-bold text-amber-300"
+                          stats: {
+                            ...form.stats,
+                            [ab.key]: raw === '' ? '' : Math.max(1, Math.min(30, parseInt(raw, 10)))
+                          }
+                        });
+                      }}
+                      onBlur={() => {
+                        if (form.stats?.[ab.key] === '') {
+                          setForm({ ...form, stats: { ...form.stats, [ab.key]: 10 } });
+                        }
+                      }}
+                      className="w-full mt-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-sm font-bold text-amber-300 focus:outline-none focus:border-amber-500"
                     />
                     <span className="text-[10px] font-mono text-slate-500 mt-0.5 block">
                       ({formatMod(getModifier(val))})
