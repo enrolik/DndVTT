@@ -1011,7 +1011,7 @@ export default function App() {
           <Dices className="w-6 h-6 text-slate-950 stroke-[2.5]" />
         </div>
         <p className="text-xs uppercase tracking-widest text-amber-400 font-bold">
-          Открываем врата Arcane Table...
+          Открываем врата ULTIMA DRACONIS...
         </p>
       </div>
     );
@@ -1028,7 +1028,7 @@ export default function App() {
               <Dices className="w-7 h-7 text-slate-950 stroke-[2.5]" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-wide text-amber-400">
-              ARCANE TABLE
+              ULTIMA DRACONIS
             </h1>
             <p className="text-xs text-slate-400 leading-relaxed">
               Виртуальный стол D&D 5e: листы персонажей, бестиарий, хроника мира и тактические бои
@@ -1230,9 +1230,9 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-extrabold tracking-wider text-amber-400 leading-none">
-                ARCANE TABLE
+                ULTIMA DRACONIS
               </h1>
-              <span className="text-[10px] text-slate-500 font-medium">D&D 5e VTT & Companion</span>
+              <span className="text-[10px] text-slate-500 font-medium">D&D 5e VTT & Chronicae</span>
             </div>
           </div>
 
