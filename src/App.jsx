@@ -326,7 +326,7 @@ export default function App() {
   const [diceDrawerOpen, setDiceDrawerOpen] = useState(false);
   const [localRolls, setLocalRolls] = useState([]);
   const [rollFeedOpen, setRollFeedOpen] = useState(false);
-  const [customFormula, setCustomFormula] = useState('1d20');
+  const [quickDiceCounts, setQuickDiceCounts] = useState({});
   const [toast, setToast] = useState(null);
 
   const showToast = (msg) => {
@@ -878,6 +878,10 @@ export default function App() {
 
   const handleCreateCharacter = async () => {
     if (!user || !effectiveUid) return;
+    if (characters.length >= 10) {
+      showToast('Достигнут лимит: максимум 10 персонажей.');
+      return;
+    }
     const charsCol = collection(db, 'artifacts', appId, 'users', effectiveUid, 'characters');
     const newDoc = doc(charsCol);
     await setDoc(newDoc, {
@@ -890,48 +894,105 @@ export default function App() {
   };
 
   const handleDeleteCharacter = async (charId) => {
-    if (!user || !effectiveUid || characters.length <= 1) {
-      showToast('Нельзя удалить единственного персонажа.');
-      return;
-    }
+    if (!user || !effectiveUid || characters.length <= 1) return;
     await deleteDoc(doc(db, 'artifacts', appId, 'users', effectiveUid, 'characters', charId));
     const remaining = characters.filter((c) => c.id !== charId);
-    if (remaining.length > 0) {
+    if (remaining[0]) {
       await updateProfile({ activeCharId: remaining[0].id });
     }
-    showToast('Персонаж удален.');
+    showToast('Персонаж удалён');
   };
 
-  const triggerRoll = async (label, formula, extraMeta = null) => {
-    const res = formula ? rollDiceFormula(formula) : null;
-    if (formula && !res) {
-      showToast('Неверный формат броска (пример: 1d20+5)');
-      return;
-    }
+  // Единый обработчик бросков кубиков и заклинаний
+  const triggerRoll = async (label, formulaStr, spellMeta = null) => {
+    const parsed = formulaStr ? rollDiceFormula(formulaStr) : null;
     const isDmRoll = profile.role === 'dm';
     const rollerName =
       isDmRoll ? `${profile.displayName} (Мастер)` : activeChar?.name || profile.displayName;
+
     const entry = {
       id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
       roller: rollerName,
       label: isDmRoll ? `[Скрыто] ${label}` : label,
-      formula: res ? res.formula : '',
-      rolls: res ? res.rolls : [],
-      modifier: res ? res.modifier : 0,
-      total: res ? res.total : null,
-      isCrit: res ? res.sides === 20 && res.count === 1 && res.rolls[0] === 20 : false,
-      isFumble: res ? res.sides === 20 && res.count === 1 && res.rolls[0] === 1 : false,
-      spellMeta: extraMeta || null,
+      formula: parsed ? parsed.formula : spellMeta ? `${spellMeta.level} кр.` : '',
+      rolls: parsed ? parsed.rolls : [],
+      modifier: parsed ? parsed.modifier : 0,
+      total: parsed ? parsed.total : null,
+      isCrit: parsed && parsed.sides === 20 && parsed.count === 1 && parsed.rolls[0] === 20,
+      isFumble: parsed && parsed.sides === 20 && parsed.count === 1 && parsed.rolls[0] === 1,
+      spellMeta: spellMeta
+        ? {
+            name: spellMeta.name,
+            level: spellMeta.level,
+            school: spellMeta.school,
+            range: spellMeta.range,
+            duration: spellMeta.duration,
+            description: spellMeta.description
+          }
+        : null,
       isSecret: isDmRoll,
       timestamp: Date.now()
     };
 
-    if (res) {
+    if (parsed) {
       setLocalRolls((prev) => [entry, ...prev].slice(0, 25));
       setRollFeedOpen(true);
-    } else if (extraMeta) {
-      showToast(`✨ Сотворено: ${label}`);
+    } else if (spellMeta) {
+      showToast(`Сотворено заклинание: ${spellMeta.name}`);
     }
+
+    if (user && roomCode && !isDmRoll) {
+      try {
+        const logsCol = collection(db, 'artifacts', appId, 'public', 'data', `vtt_logs_${roomCode}`);
+        await addDoc(logsCol, entry);
+      } catch (err) {
+        console.error('Ошибка отправки броска в комнату:', err);
+      }
+    }
+  };
+
+  const rollQuickDicePool = async () => {
+    const entries = Object.entries(quickDiceCounts).filter(([, qty]) => qty > 0);
+    if (entries.length === 0) return;
+
+    const allRolls = [];
+    let grandTotal = 0;
+    const parts = [];
+
+    for (const [sidesStr, qty] of entries) {
+      const sides = Number(sidesStr);
+      parts.push(`${qty}d${sides}`);
+      for (let i = 0; i < qty; i++) {
+        const r = Math.floor(Math.random() * sides) + 1;
+        allRolls.push(r);
+        grandTotal += r;
+      }
+    }
+
+    const formulaLabel = parts.join(' + ');
+    const isSingleD20 = entries.length === 1 && Number(entries[0][0]) === 20 && entries[0][1] === 1;
+    const isDmRoll = profile.role === 'dm';
+    const rollerName =
+      isDmRoll ? `${profile.displayName} (Мастер)` : activeChar?.name || profile.displayName;
+
+    const entry = {
+      id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+      roller: rollerName,
+      label: isDmRoll ? `[Скрыто] Быстрый бросок: ${formulaLabel}` : `Быстрый бросок: ${formulaLabel}`,
+      formula: formulaLabel,
+      rolls: allRolls,
+      modifier: 0,
+      total: grandTotal,
+      isCrit: isSingleD20 && allRolls[0] === 20,
+      isFumble: isSingleD20 && allRolls[0] === 1,
+      spellMeta: null,
+      isSecret: isDmRoll,
+      timestamp: Date.now()
+    };
+
+    setLocalRolls((prev) => [entry, ...prev].slice(0, 25));
+    setRollFeedOpen(true);
+    setQuickDiceCounts({});
 
     if (user && roomCode && !isDmRoll) {
       try {
@@ -1382,24 +1443,72 @@ export default function App() {
               </button>
             </div>
             <div className="grid grid-cols-4 gap-1.5">
-              {['1d4', '1d6', '1d8', '1d10', '1d12', '1d20', '1d100', '2d20'].map((d) => (
-                <button
-                  key={d}
-                  onClick={() => triggerRoll(`Бросок ${d}`, d)}
-                  className="py-1.5 rounded-xl bg-slate-950 hover:bg-amber-500 hover:text-slate-950 border border-slate-800 font-mono text-xs font-bold transition-colors"
-                >
-                  {d}
-                </button>
-              ))}
+              {[4, 6, 8, 10, 12, 20, 100].map((sides) => {
+                const count = quickDiceCounts[sides] || 0;
+                return (
+                  <div key={sides} className="relative flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuickDiceCounts((prev) => ({
+                          ...prev,
+                          [sides]: Math.min(30, (prev[sides] || 0) + 1)
+                        }))
+                      }
+                      className={`py-1.5 rounded-xl border font-mono text-xs font-bold transition-colors ${
+                        count > 0
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                          : 'bg-slate-950 hover:bg-amber-500 hover:text-slate-950 border-slate-800'
+                      }`}
+                    >
+                      {count > 0 ? `${count}d${sides}` : `d${sides}`}
+                    </button>
+                    {count > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQuickDiceCounts((prev) => {
+                            const next = { ...prev };
+                            if (next[sides] <= 1) delete next[sides];
+                            else next[sides] -= 1;
+                            return next;
+                          })
+                        }
+                        title="Уменьшить на 1"
+                        className="mt-1 py-0.5 rounded-lg bg-slate-950 hover:bg-rose-950 border border-slate-800 text-[10px] font-mono text-slate-400 hover:text-rose-300"
+                      >
+                        −1
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                triggerRoll('Свой бросок', customFormula);
-              }}
-              className="flex gap-1.5"
-            >
-            </form>
+            <div className="flex items-center gap-1.5">
+              {Object.values(quickDiceCounts).some((v) => v > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setQuickDiceCounts({})}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 text-xs"
+                  title="Сбросить выбранные кубы"
+                >
+                  Сброс
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!Object.values(quickDiceCounts).some((v) => v > 0)}
+                onClick={rollQuickDicePool}
+                className="flex-1 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs transition-colors"
+              >
+                {Object.values(quickDiceCounts).some((v) => v > 0)
+                  ? `Кинуть (${Object.entries(quickDiceCounts)
+                      .filter(([, q]) => q > 0)
+                      .map(([s, q]) => `${q}d${s}`)
+                      .join(' + ')})`
+                  : 'Выберите кубы'}
+              </button>
+            </div>
           </div>
         )}
 
@@ -1671,20 +1780,31 @@ function CharacterSheetTab({
             <button
               key={c.id}
               onClick={() => onSelectChar(c.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+              className={`px-3 py-1.5 rounded-xl text-left border transition-all ${
                 c.id === activeChar.id
                   ? 'bg-amber-500 text-slate-950 border-amber-400'
                   : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              {c.name || 'Безымянный'} (ур. {c.level || 1})
+              <div className="text-xs font-bold leading-tight">
+                {c.name || 'Безымянный'} (ур. {c.level || 1})
+              </div>
+              <div
+                className={`text-[10px] leading-tight mt-0.5 ${
+                  c.id === activeChar.id ? 'text-slate-900/80 font-medium' : 'text-slate-500'
+                }`}
+              >
+                {[c.race, c.className].filter(Boolean).join(' • ') || 'Без расы и класса'}
+              </div>
             </button>
           ))}
           <button
             onClick={onCreateChar}
-            className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-1"
+            disabled={characters.length >= 10}
+            title={characters.length >= 10 ? 'Достигнут максимум (10 персонажей)' : 'Создать нового героя'}
+            className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed border border-dashed border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-1"
           >
-            <Plus className="w-3.5 h-3.5" /> Новый герой
+            <Plus className="w-3.5 h-3.5" /> Новый герой ({characters.length}/10)
           </button>
         </div>
 
@@ -3081,6 +3201,7 @@ function LoreChronicleTab({
   const [newWorldDesc, setNewWorldDesc] = useState('');
   const [isCreatingWorld, setIsCreatingWorld] = useState(false);
   const [joinWorldCode, setJoinWorldCode] = useState('');
+  const [worldToDelete, setWorldToDelete] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -3160,6 +3281,26 @@ function LoreChronicleTab({
     setActiveWorldId(worldCodeKey);
     await updateProfile({ activeWorldId: worldCodeKey, joinedWorldCodes: nextJoined });
     showToast(`Вы присоединились к миру «${found.name}»!`);
+  };
+
+  const handleConfirmDeleteWorld = async () => {
+    if (!user || !isDM || !worldToDelete) return;
+    const target = worldToDelete;
+    const worldKey = target.code || target.id;
+    try {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'lore_worlds', target.id));
+      if (activeWorldId === target.id || activeWorldId === worldKey) {
+        setActiveWorldId('');
+        setSelectedEntryId('');
+        await updateProfile({ activeWorldId: '' });
+      }
+      showToast(`Мир «${target.name}» удалён.`);
+    } catch (err) {
+      console.error('Ошибка удаления мира:', err);
+      showToast('Не удалось удалить мир.');
+    } finally {
+      setWorldToDelete(null);
+    }
   };
 
   const filteredEntries = loreEntries.filter((item) => {
@@ -3374,9 +3515,24 @@ function LoreChronicleTab({
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-bold text-base text-amber-300 truncate">{w.name}</h3>
-                  <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] text-amber-400">
-                    {w.code || w.id}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] text-amber-400">
+                      {w.code || w.id}
+                    </span>
+                    {isDM && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setWorldToDelete(w);
+                        }}
+                        className="p-1 rounded-lg bg-rose-950/50 hover:bg-rose-900/70 border border-rose-500/30 text-rose-300 transition-colors"
+                        title="Удалить мир"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {w.description && (
                   <p className="text-xs text-slate-400 line-clamp-2">{w.description}</p>
@@ -3386,6 +3542,36 @@ function LoreChronicleTab({
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {worldToDelete && (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-rose-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+              <h3 className="text-base font-bold text-rose-300">Подтверждение удаления мира</h3>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Вы действительно хотите удалить мир{' '}
+                <strong className="text-amber-300">«{worldToDelete.name}»</strong> (код:{' '}
+                <span className="font-mono text-amber-400">{worldToDelete.code || worldToDelete.id}</span>)?
+                Это действие нельзя отменить.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setWorldToDelete(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteWorld}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+                >
+                  Удалить мир
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -3406,6 +3592,13 @@ function LoreChronicleTab({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20"
+            >
+              <Plus className="w-4 h-4" /> Добавить запись
+            </button>
             <span className="px-2.5 py-1 rounded-xl bg-slate-950 border border-amber-500/30 font-mono text-xs text-amber-300 flex items-center gap-1.5">
               Код: {activeWorld.code || activeWorld.id}
               <button
@@ -3427,6 +3620,41 @@ function LoreChronicleTab({
             >
               Сменить мир
             </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'all', label: 'Все' },
+              { id: 'npc', label: 'NPC' },
+              { id: 'event', label: 'События' },
+              { id: 'location', label: 'Локации' }
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategoryFilter(cat.id)}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-all ${
+                  categoryFilter === cat.id
+                    ? 'bg-amber-500 border-amber-400 text-slate-950'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Поиск по хронике..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
+            />
           </div>
         </div>
       </div>
@@ -5726,7 +5954,7 @@ function VttBattleTab({
                   type="submit"
                   className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
                 >
-                  + Выставить на карту
+                  + На карту
                 </button>
               </form>
             )}
