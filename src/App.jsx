@@ -1399,19 +1399,6 @@ export default function App() {
               }}
               className="flex gap-1.5"
             >
-              <input
-                type="text"
-                value={customFormula}
-                onChange={(e) => setCustomFormula(e.target.value)}
-                placeholder="2d6+3"
-                className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs focus:outline-none focus:border-amber-500"
-              />
-              <button
-                type="submit"
-                className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs"
-              >
-                Кинуть
-              </button>
             </form>
           </div>
         )}
