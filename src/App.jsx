@@ -310,6 +310,8 @@ export default function App() {
 
   const [campaignCode, setCampaignCode] = useState('DEFAULT');
   const [campaignInput, setCampaignInput] = useState('DEFAULT');
+  const [worldsList, setWorldsList] = useState([]);
+  const [activeWorldId, setActiveWorldId] = useState('');
   const [loreEntries, setLoreEntries] = useState([]);
   const [bestiaryEntries, setBestiaryEntries] = useState([]);
 
@@ -632,6 +634,9 @@ export default function App() {
             setCampaignCode(data.lastCampaignCode);
             setCampaignInput(data.lastCampaignCode);
           }
+          if (data.activeWorldId) {
+            setActiveWorldId(data.activeWorldId);
+          }
           if (!autoReconnectedRef.current) {
             autoReconnectedRef.current = true;
             let savedRoom = data.activeRoomId || '';
@@ -686,19 +691,38 @@ export default function App() {
     };
   }, [user, gateAuthenticated, effectiveUid]);
 
+  // Синхронизация активного персонажа по activeCharId из профиля
   useEffect(() => {
     if (characters.length === 0) {
       setActiveChar(null);
       return;
     }
-    const found = characters.find((c) => c.id === profile.activeCharId) || characters[0];
+    const found =
+      characters.find((c) => c.id === profile.activeCharId) || characters[0];
     setActiveChar(found);
   }, [characters, profile.activeCharId]);
 
+  // Подписка на список миров Хроники
+  useEffect(() => {
+    if (!user || !gateAuthenticated) return;
+    const worldsCol = collection(db, 'artifacts', appId, 'public', 'data', 'lore_worlds');
+    const unsubWorlds = onSnapshot(
+      worldsCol,
+      (snap) => {
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        setWorldsList(items);
+      },
+      (err) => console.error('Ошибка чтения миров:', err)
+    );
+    return () => unsubWorlds();
+  }, [user, gateAuthenticated]);
+
   // 3. Подписка на Хронологию и Бестиарий кампании
   useEffect(() => {
-    if (!user || !gateAuthenticated || !campaignCode) return;
-    const loreCol = collection(db, 'artifacts', appId, 'public', 'data', `lore_${campaignCode}`);
+    if (!user || !gateAuthenticated) return;
+    const activeWorldKey = activeWorldId || campaignCode || 'DEFAULT';
+    const loreCol = collection(db, 'artifacts', appId, 'public', 'data', `lore_${activeWorldKey}`);
     const unsubLore = onSnapshot(
       loreCol,
       (snap) => {
@@ -724,7 +748,7 @@ export default function App() {
       unsubLore();
       unsubBestiary();
     };
-  }, [user, gateAuthenticated, campaignCode]);
+  }, [user, gateAuthenticated, activeWorldId, campaignCode]);
 
   // 4. Подписка на комнату VTT
   useEffect(() => {
@@ -884,12 +908,13 @@ export default function App() {
       showToast('Неверный формат броска (пример: 1d20+5)');
       return;
     }
+    const isDmRoll = profile.role === 'dm';
     const rollerName =
-      profile.role === 'dm' ? `${profile.displayName} (Мастер)` : activeChar?.name || profile.displayName;
+      isDmRoll ? `${profile.displayName} (Мастер)` : activeChar?.name || profile.displayName;
     const entry = {
       id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
       roller: rollerName,
-      label,
+      label: isDmRoll ? `[Скрыто] ${label}` : label,
       formula: res ? res.formula : '',
       rolls: res ? res.rolls : [],
       modifier: res ? res.modifier : 0,
@@ -897,6 +922,7 @@ export default function App() {
       isCrit: res ? res.sides === 20 && res.count === 1 && res.rolls[0] === 20 : false,
       isFumble: res ? res.sides === 20 && res.count === 1 && res.rolls[0] === 1 : false,
       spellMeta: extraMeta || null,
+      isSecret: isDmRoll,
       timestamp: Date.now()
     };
 
@@ -907,7 +933,7 @@ export default function App() {
       showToast(`✨ Сотворено: ${label}`);
     }
 
-    if (user && roomCode) {
+    if (user && roomCode && !isDmRoll) {
       try {
         const logsCol = collection(db, 'artifacts', appId, 'public', 'data', `vtt_logs_${roomCode}`);
         await addDoc(logsCol, entry);
@@ -959,7 +985,7 @@ export default function App() {
                 <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-2.9 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
                   />
                   <path
                     fill="#34A853"
@@ -1094,7 +1120,7 @@ export default function App() {
                   <input
                     type="email"
                     required
-                    placeholder="adventurer@realm.com"
+                    placeholder="adventurer@example.com"
                     value={authForm.email}
                     onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
@@ -1103,14 +1129,14 @@ export default function App() {
               </div>
 
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Пароль (минимум 6 символов)</label>
+                <label className="text-[11px] text-slate-400 block mb-1">Пароль</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="password"
                     required
                     minLength={6}
-                    placeholder="••••••••"
+                    placeholder="Минимум 6 символов"
                     value={authForm.password}
                     onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
@@ -1121,16 +1147,10 @@ export default function App() {
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all mt-1"
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>
-                  {authLoading
-                    ? 'Подождите...'
-                    : authTab === 'register'
-                    ? 'Зарегистрироваться и войти'
-                    : 'Войти в мир'}
-                </span>
+                <span>{authTab === 'register' ? 'Зарегистрироваться и войти' : 'Войти в аккаунт'}</span>
               </button>
             </form>
           </div>
@@ -1140,287 +1160,121 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 selection:text-amber-200 flex flex-col">
-      <style>{`
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-          -webkit-appearance: none;
-          margin: 0;
-        }
-        input[type="number"] {
-          -moz-appearance: textfield;
-          appearance: textfield;
-        }
-      `}</style>
-      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center shadow-md shadow-amber-500/20">
               <Dices className="w-5 h-5 text-slate-950 stroke-[2.5]" />
             </div>
-            <div className="hidden sm:block">
-              <h1 className="text-base font-bold tracking-wide text-amber-400 leading-none">
+            <div>
+              <h1 className="text-sm sm:text-base font-extrabold tracking-wider text-amber-400 leading-none">
                 ARCANE TABLE
               </h1>
-              <span className="text-[11px] text-slate-400 tracking-widest uppercase">
-                D&D 5e VTT & Хроника
-              </span>
+              <span className="text-[10px] text-slate-500 font-medium">D&D 5e VTT & Companion</span>
             </div>
           </div>
 
-          <nav className="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800">
-            <button
-              onClick={() => setActiveTab('character')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                activeTab === 'character'
-                  ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Shield className="w-4 h-4" />
-              <span>Персонаж</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('lore')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                activeTab === 'lore'
-                  ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Scroll className="w-4 h-4" />
-              <span>Хронология</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('bestiary')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                activeTab === 'bestiary'
-                  ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Skull className="w-4 h-4" />
-              <span>Бестиарий</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('vtt')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all relative ${
-                activeTab === 'vtt'
-                  ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Sword className="w-4 h-4" />
-              <span>Бой</span>
-              {roomCode && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse ml-0.5" title="Активная сессия" />
-              )}
-            </button>
+          <nav className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1 order-3 sm:order-2 w-full sm:w-auto justify-around sm:justify-start">
+            {[
+              { id: 'character', label: 'Лист героя', icon: Shield },
+              { id: 'lore', label: 'Хроника', icon: BookOpen },
+              { id: 'bestiary', label: 'Бестиарий', icon: Skull },
+              { id: 'battle', label: 'Боевой стол', icon: Sword }
+            ].map((tab) => {
+              const IconComp = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    isActive
+                      ? 'bg-amber-500 text-slate-950 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/70'
+                  }`}
+                >
+                  <IconComp className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() =>
-                updateProfile({ role: profile.role === 'dm' ? 'player' : 'dm' })
-              }
-              title="Нажмите, чтобы переключить режим Игрока и Мастера Подземелий"
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
-                profile.role === 'dm'
-                  ? 'bg-purple-950/70 border-purple-500/50 text-purple-300 shadow-sm shadow-purple-500/20'
-                  : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-amber-500/40'
-              }`}
-            >
-              {profile.role === 'dm' ? (
-                <>
-                  <Crown className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden md:inline">Мастер (DM)</span>
-                </>
-              ) : (
-                <>
-                  <User className="w-3.5 h-3.5 text-sky-400" />
-                  <span className="hidden md:inline">Игрок</span>
-                </>
-              )}
-            </button>
+          <div className="flex items-center gap-2 order-2 sm:order-3">
+            <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5">
+              <button
+                onClick={() => updateProfile({ role: 'player' })}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
+                  profile.role !== 'dm'
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <User className="w-3 h-3" /> Игрок
+              </button>
+              <button
+                onClick={() => updateProfile({ role: 'dm' })}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
+                  profile.role === 'dm'
+                    ? 'bg-purple-500 text-black'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Crown className="w-3 h-3" /> Мастер
+              </button>
+            </div>
+
+            {isEditingProfile ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setIsEditingProfile(false);
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  type="text"
+                  value={profile.displayName}
+                  onChange={(e) => updateProfile({ displayName: e.target.value })}
+                  className="w-28 px-2 py-1 rounded-lg bg-slate-900 border border-amber-500 text-xs"
+                />
+                <button type="submit" className="p-1 text-emerald-400">
+                  <Check className="w-4 h-4" />
+                </button>
+              </form>
+            ) : (
+              <button
+                onClick={() => setIsEditingProfile(true)}
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs text-slate-300"
+                title="Изменить имя игрока"
+              >
+                <span className="truncate max-w-[110px]">{profile.displayName}</span>
+                <Edit3 className="w-3 h-3 text-slate-500" />
+              </button>
+            )}
 
             <button
-              onClick={() => setIsEditingProfile(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200"
+              onClick={handleSignOutAccount}
+              className="p-2 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 transition-colors"
+              title="Выйти из аккаунта"
             >
-              <span className="max-w-[85px] truncate font-medium">{profile.displayName}</span>
-              <Edit3 className="w-3 h-3 text-slate-400" />
-            </button>
-
-            <button
-              onClick={() => setDiceDrawerOpen(!diceDrawerOpen)}
-              className="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 transition-all"
-              title="Бросить кубики"
-            >
-              <Dices className="w-4 h-4" />
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
       </header>
 
-      {toast && (
-        <div className="fixed bottom-5 left-5 z-50 bg-slate-900/95 border border-amber-500/50 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 text-sm">
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>{toast}</span>
-        </div>
-      )}
-
-      {rollFeedOpen && localRolls.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-50 w-72 sm:w-80 bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-xl shadow-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2 bg-slate-950/90 border-b border-slate-800">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-              <Dices className="w-3.5 h-3.5" /> Броски ({Math.min(3, localRolls.length)}/3)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setLocalRolls([])}
-                className="text-[10px] text-slate-400 hover:text-amber-300 transition-colors"
-                title="Очистить историю"
-              >
-                Очистить
-              </button>
-              <button
-                onClick={() => setRollFeedOpen(false)}
-                className="p-0.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                title="Закрыть панель бросков"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="p-2 space-y-1.5 max-h-60 overflow-y-auto">
-            {localRolls.slice(0, 3).map((r, index) => (
-              <div
-                key={r.id}
-                className={`px-2.5 py-2 rounded-lg border transition-colors ${
-                  r.isCrit
-                    ? 'bg-emerald-950/75 border-emerald-500/60 text-emerald-100'
-                    : r.isFumble
-                    ? 'bg-rose-950/75 border-rose-500/60 text-rose-100'
-                    : index === 0
-                    ? 'bg-slate-800/90 border-amber-500/50 text-slate-100'
-                    : 'bg-slate-950/90 border-slate-800 text-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold truncate">{r.label}</span>
-                  <span
-                    className={`font-mono text-base font-extrabold shrink-0 ${
-                      r.isCrit
-                        ? 'text-emerald-400'
-                        : r.isFumble
-                        ? 'text-rose-400'
-                        : 'text-amber-400'
-                    }`}
-                  >
-                    {r.total}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono mt-0.5">
-                  <span>
-                    {r.formula} → [{r.rolls.join(', ')}] {r.modifier !== 0 && formatMod(r.modifier)}
-                  </span>
-                  {r.isCrit && <span className="text-emerald-400 font-sans font-bold">КРИТ!</span>}
-                  {r.isFumble && <span className="text-rose-400 font-sans font-bold">ПРОВАЛ!</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {diceDrawerOpen && (
-        <div className="fixed top-16 right-3 sm:right-6 z-40 w-80 bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
-              <Dices className="w-4 h-4" /> Башня Кубиков
-            </span>
-            <button onClick={() => setDiceDrawerOpen(false)} className="text-slate-400 hover:text-white">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-4 gap-1.5">
-            {['1d4', '1d6', '1d8', '1d10', '1d12', '1d20', '1d100', '2d6'].map((d) => (
-              <button
-                key={d}
-                onClick={() => triggerRoll(`Бросок ${d}`, d)}
-                className="py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 font-mono text-xs font-bold transition-colors"
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              triggerRoll(`Формула ${customFormula}`, customFormula);
-            }}
-            className="flex gap-1.5"
-          >
-            <input
-              type="text"
-              value={customFormula}
-              onChange={(e) => setCustomFormula(e.target.value)}
-              placeholder="Напр. 2d8+4"
-              className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono focus:outline-none focus:border-amber-500"
-            />
-            <button
-              type="submit"
-              className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400"
-            >
-              Бросить
-            </button>
-          </form>
-
-          <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-            {localRolls.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-4">История бросков пуста</p>
-            ) : (
-              localRolls.map((r) => (
-                <div
-                  key={r.id}
-                  className={`p-2 rounded-lg border text-xs ${
-                    r.isCrit
-                      ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
-                      : r.isFumble
-                      ? 'bg-rose-950/60 border-rose-500/50 text-rose-200'
-                      : 'bg-slate-950/80 border-slate-800 text-slate-300'
-                  }`}
-                >
-                  <div className="flex justify-between font-semibold">
-                    <span>{r.label}</span>
-                    <span className="font-mono text-sm text-amber-400">{r.total}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-mono">
-                    {r.formula} → [{r.rolls.join(', ')}] {r.modifier !== 0 && formatMod(r.modifier)}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
         {activeTab === 'character' && (
           <CharacterSheetTab
             characters={characters}
             activeChar={activeChar}
+            saveStatus={saveStatus}
             onSelectChar={(id) => updateProfile({ activeCharId: id })}
             onCreateChar={handleCreateCharacter}
             onDeleteChar={handleDeleteCharacter}
             onUpdateChar={handleUpdateCharacter}
-            saveStatus={saveStatus}
             onRoll={triggerRoll}
             showToast={showToast}
           />
@@ -1428,18 +1282,13 @@ export default function App() {
 
         {activeTab === 'lore' && (
           <LoreChronicleTab
-            user={effectiveUid ? { ...user, uid: effectiveUid } : user}
+            user={user}
+            effectiveUid={effectiveUid}
             profile={profile}
-            campaignCode={campaignCode}
-            campaignInput={campaignInput}
-            setCampaignInput={setCampaignInput}
-            onJoinCampaign={(code) => {
-              const clean = code.trim().toUpperCase();
-              if (!clean) return;
-              setCampaignCode(clean);
-              updateProfile({ lastCampaignCode: clean });
-              showToast(`Подключено к хронике: ${clean}`);
-            }}
+            updateProfile={updateProfile}
+            worldsList={worldsList}
+            activeWorldId={activeWorldId}
+            setActiveWorldId={setActiveWorldId}
             loreEntries={loreEntries}
             showToast={showToast}
           />
@@ -1447,7 +1296,7 @@ export default function App() {
 
         {activeTab === 'bestiary' && (
           <BestiaryTab
-            user={effectiveUid ? { ...user, uid: effectiveUid } : user}
+            user={user}
             profile={profile}
             campaignCode={campaignCode}
             bestiaryEntries={bestiaryEntries}
@@ -1456,9 +1305,9 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'vtt' && (
+        {activeTab === 'battle' && (
           <VttBattleTab
-            user={effectiveUid ? { ...user, uid: effectiveUid } : user}
+            user={user}
             profile={profile}
             updateProfile={updateProfile}
             activeChar={activeChar}
@@ -1477,80 +1326,119 @@ export default function App() {
         )}
       </main>
 
-      {isEditingProfile && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-amber-400">Профиль участника</h3>
-              <button onClick={() => setIsEditingProfile(false)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
+      {/* Плавающая панель кубиков и лога бросков */}
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+        {rollFeedOpen && localRolls.length > 0 && (
+          <div className="w-72 sm:w-80 max-h-64 overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-3 shadow-2xl space-y-2">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                Журнал бросков
+              </span>
+              <button
+                onClick={() => setRollFeedOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
-            {profile.email && (
-              <div className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">{profile.email}</span>
-              </div>
-            )}
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Ваше имя (никнейм)</label>
-                <input
-                  type="text"
-                  value={profile.displayName}
-                  onChange={(e) => setProfile({ ...profile, displayName: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-amber-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Роль по умолчанию</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setProfile({ ...profile, role: 'player' })}
-                    className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                      profile.role === 'player'
-                        ? 'bg-sky-950/70 border-sky-500 text-sky-300'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
+            {localRolls.map((r) => (
+              <div
+                key={r.id}
+                className={`p-2 rounded-xl border text-xs ${
+                  r.isCrit
+                    ? 'bg-emerald-950/60 border-emerald-500/50'
+                    : r.isFumble
+                    ? 'bg-rose-950/60 border-rose-500/50'
+                    : 'bg-slate-950 border-slate-800'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-200 truncate">{r.label}</span>
+                  <span
+                    className={`font-mono font-extrabold text-sm ${
+                      r.isCrit ? 'text-emerald-400' : r.isFumble ? 'text-rose-400' : 'text-amber-400'
                     }`}
                   >
-                    <User className="w-4 h-4" /> Игрок
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProfile({ ...profile, role: 'dm' })}
-                    className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                      profile.role === 'dm'
-                        ? 'bg-purple-950/70 border-purple-500 text-purple-300'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <Crown className="w-4 h-4" /> Мастер (DM)
-                  </button>
+                    {r.total}
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                  {r.formula}: [{r.rolls.join(', ')}] {r.modifier !== 0 ? formatMod(r.modifier) : ''}
                 </div>
               </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={handleSignOutAccount}
-                className="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold text-xs flex items-center gap-1.5"
-              >
-                <LogOut className="w-3.5 h-3.5" /> Выйти из аккаунта
-              </button>
-
-              <button
-                onClick={() => {
-                  updateProfile({ displayName: profile.displayName, role: profile.role });
-                  setIsEditingProfile(false);
-                  showToast('Профиль обновлен');
-                }}
-                className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400"
-              >
-                Сохранить
-              </button>
-            </div>
+            ))}
           </div>
+        )}
+
+        {diceDrawerOpen && (
+          <div className="w-72 bg-slate-900/95 backdrop-blur-md border border-amber-500/40 rounded-2xl p-3.5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-amber-400">Быстрые кубы</span>
+              <button
+                onClick={() => setDiceDrawerOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {['1d4', '1d6', '1d8', '1d10', '1d12', '1d20', '1d100', '2d20'].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => triggerRoll(`Бросок ${d}`, d)}
+                  className="py-1.5 rounded-xl bg-slate-950 hover:bg-amber-500 hover:text-slate-950 border border-slate-800 font-mono text-xs font-bold transition-colors"
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                triggerRoll('Свой бросок', customFormula);
+              }}
+              className="flex gap-1.5"
+            >
+              <input
+                type="text"
+                value={customFormula}
+                onChange={(e) => setCustomFormula(e.target.value)}
+                placeholder="2d6+3"
+                className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs"
+              >
+                Кинуть
+              </button>
+            </form>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          {localRolls.length > 0 && (
+            <button
+              onClick={() => setRollFeedOpen(!rollFeedOpen)}
+              className="px-3 py-2.5 rounded-2xl bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300 shadow-lg hover:border-amber-500"
+            >
+              Последний: {localRolls[0].total}
+            </button>
+          )}
+          <button
+            onClick={() => setDiceDrawerOpen(!diceDrawerOpen)}
+            className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-red-600 text-slate-950 flex items-center justify-center shadow-xl shadow-amber-500/25 hover:scale-105 transition-transform"
+            title="Бросить кубики"
+          >
+            <Dices className="w-6 h-6 stroke-[2.5]" />
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="fixed bottom-4 left-4 z-50 bg-slate-900 border border-amber-500/50 text-amber-200 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-semibold flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>{toast}</span>
         </div>
       )}
     </div>
@@ -1563,20 +1451,25 @@ export default function App() {
 function CharacterSheetTab({
   characters,
   activeChar,
+  saveStatus,
   onSelectChar,
   onCreateChar,
   onDeleteChar,
   onUpdateChar,
-  saveStatus,
   onRoll,
   showToast
 }) {
   const [sheetSubTab, setSheetSubTab] = useState('main');
-  const [newAttack, setNewAttack] = useState({ name: '', bonus: '+3', damage: '1d6+1', type: 'Колющий' });
+  const [newAttack, setNewAttack] = useState({ name: '', bonus: '+0', damage: '1d6', type: 'Рубящий' });
   const [editingAttackId, setEditingAttackId] = useState(null);
-  const [editingAttackData, setEditingAttackData] = useState({ name: '', bonus: '', damage: '', type: '' });
-  const [showAddSpell, setShowAddSpell] = useState(false);
+  const [editingAttackData, setEditingAttackData] = useState({
+    name: '',
+    bonus: '',
+    damage: '',
+    type: ''
+  });
   const [spellLevelFilter, setSpellLevelFilter] = useState('all');
+  const [showAddSpell, setShowAddSpell] = useState(false);
   const [newSpell, setNewSpell] = useState({
     name: '',
     level: 1,
@@ -1585,7 +1478,6 @@ function CharacterSheetTab({
     range: '60 фт.',
     components: 'В, С',
     duration: 'Мгновенная',
-    prepared: true,
     concentration: false,
     isAttack: false,
     damageDice: '',
@@ -1594,8 +1486,8 @@ function CharacterSheetTab({
 
   if (!activeChar) {
     return (
-      <div className="flex items-center justify-center py-20 text-slate-400">
-        Загрузка гримуара персонажа...
+      <div className="p-12 text-center text-slate-400 text-sm">
+        Загрузка листа персонажа...
       </div>
     );
   }
@@ -1607,53 +1499,59 @@ function CharacterSheetTab({
   const passivePerception =
     10 + getModifier(activeChar.stats?.wis) + perceptionProfLevel * profBonus;
 
-  const handleStatChange = (statKey, val) => {
-    if (val === '') {
-      onUpdateChar({ stats: { ...activeChar.stats, [statKey]: '' } });
-      return;
-    }
-    const parsed = parseInt(val, 10);
-    if (Number.isNaN(parsed)) return;
-    const clamped = Math.max(1, Math.min(30, parsed));
-    onUpdateChar({ stats: { ...activeChar.stats, [statKey]: clamped } });
-  };
-
-  const toggleSaveProf = (statKey) => {
-    onUpdateChar({
-      saveProfs: { ...activeChar.saveProfs, [statKey]: !activeChar.saveProfs?.[statKey] }
-    });
-  };
-
-  const cycleSkillProf = (skillKey) => {
-    const cur = activeChar.skillProfs?.[skillKey] ? Number(activeChar.skillProfs[skillKey]) : 0;
-    const next = (cur + 1) % 3;
-    onUpdateChar({
-      skillProfs: { ...activeChar.skillProfs, [skillKey]: next }
-    });
-  };
+  const spellAbilityKey = activeChar.spellcastingAbility || 'none';
+  const spellAbilityMod =
+    spellAbilityKey !== 'none' ? getModifier(activeChar.stats?.[spellAbilityKey]) : 0;
+  const spellSaveDC = 8 + profBonus + spellAbilityMod;
+  const spellAttackBonus = profBonus + spellAbilityMod;
+  const currentSlots = activeChar.spellSlots || DEFAULT_SPELL_SLOTS;
+  const spellsList = activeChar.spells || [];
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressImageFile(file, 256, 0.78);
-      onUpdateChar({ avatar: dataUrl });
+      const dataUrl = await compressImageFile(file, 256, 0.8);
+      await onUpdateChar({ avatar: dataUrl });
+      showToast('Аватар токена обновлён!');
     } catch {
-      showToast?.('Не удалось загрузить портрет');
+      showToast('Не удалось загрузить изображение.');
     }
+  };
+
+  const handleStatChange = (key, rawVal) => {
+    const nextStats = { ...(activeChar.stats || {}) };
+    if (rawVal === '') {
+      nextStats[key] = '';
+    } else {
+      nextStats[key] = Math.max(1, Math.min(30, parseInt(rawVal, 10)));
+    }
+    onUpdateChar({ stats: nextStats });
+  };
+
+  const toggleSaveProf = (key) => {
+    const next = { ...(activeChar.saveProfs || {}), [key]: !activeChar.saveProfs?.[key] };
+    onUpdateChar({ saveProfs: next });
+  };
+
+  const cycleSkillProf = (key) => {
+    const cur = activeChar.skillProfs?.[key] ? Number(activeChar.skillProfs[key]) : 0;
+    const nextVal = (cur + 1) % 3;
+    onUpdateChar({ skillProfs: { ...(activeChar.skillProfs || {}), [key]: nextVal } });
   };
 
   const addAttack = (e) => {
     e.preventDefault();
     if (!newAttack.name.trim()) return;
-    const list = [...(activeChar.attacks || []), { ...newAttack, id: Date.now().toString() }];
-    onUpdateChar({ attacks: list });
-    setNewAttack({ name: '', bonus: '+3', damage: '1d6+1', type: 'Колющий' });
-  };
-
-  const removeAttack = (id) => {
-    if (editingAttackId === id) setEditingAttackId(null);
-    onUpdateChar({ attacks: (activeChar.attacks || []).filter((a) => a.id !== id) });
+    const created = {
+      id: Date.now().toString(),
+      name: newAttack.name.trim(),
+      bonus: newAttack.bonus.trim() || '+0',
+      damage: newAttack.damage.trim() || '1d6',
+      type: newAttack.type.trim() || 'Обычный'
+    };
+    onUpdateChar({ attacks: [...(activeChar.attacks || []), created] });
+    setNewAttack({ name: '', bonus: '+0', damage: '1d6', type: 'Рубящий' });
   };
 
   const startEditAttack = (atk) => {
@@ -1668,66 +1566,52 @@ function CharacterSheetTab({
 
   const saveEditAttack = (e) => {
     e.preventDefault();
-    if (!editingAttackId || !editingAttackData.name.trim()) return;
-    const updatedList = (activeChar.attacks || []).map((a) =>
+    const updated = (activeChar.attacks || []).map((a) =>
       a.id === editingAttackId ? { ...a, ...editingAttackData } : a
     );
-    onUpdateChar({ attacks: updatedList });
+    onUpdateChar({ attacks: updated });
     setEditingAttackId(null);
-    showToast?.('Атака обновлена');
   };
 
-  const spellAbilityKey = activeChar.spellcastingAbility || 'none';
-  const spellMod = spellAbilityKey !== 'none' ? getModifier(activeChar.stats?.[spellAbilityKey]) : 0;
-  const spellSaveDC = 8 + profBonus + spellMod;
-  const spellAttackBonus = profBonus + spellMod;
-  const currentSlots = activeChar.spellSlots || DEFAULT_SPELL_SLOTS;
-  const spellsList = activeChar.spells || [];
+  const removeAttack = (id) => {
+    onUpdateChar({ attacks: (activeChar.attacks || []).filter((a) => a.id !== id) });
+  };
 
   const handleLongRest = () => {
-    const restoredSlots = {};
-    for (let lvl = 1; lvl <= 9; lvl++) {
-      const slot = currentSlots[lvl] || { max: 0, used: 0 };
-      restoredSlots[lvl] = { max: slot.max || 0, used: 0 };
-    }
-    onUpdateChar({
-      hpCurrent: activeChar.hpMax,
-      hpTemp: 0,
-      deathSaves: { successes: 0, failures: 0 },
-      spellSlots: restoredSlots
+    const resetSlots = {};
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((lvl) => {
+      resetSlots[lvl] = { max: currentSlots[lvl]?.max || 0, used: 0 };
     });
-    showToast?.('🌙 Долгий отдых завершен: хиты и все ячейки заклинаний восстановлены!');
+    onUpdateChar({
+      hpCurrent: activeChar.hpMax || 10,
+      hpTemp: 0,
+      spellSlots: resetSlots,
+      deathSaves: { successes: 0, failures: 0 }
+    });
+    showToast('Долгий отдых завершён: хиты и ячейки заклинаний восстановлены!');
   };
 
-  const handleSlotMaxChange = (lvl, maxVal) => {
-    const prev = currentSlots[lvl] || { max: 0, used: 0 };
-    if (maxVal === '') {
-      onUpdateChar({
-        spellSlots: {
-          ...currentSlots,
-          [lvl]: { max: '', used: prev.used || 0 }
-        }
-      });
-      return;
-    }
-    const parsed = parseInt(maxVal, 10);
-    if (Number.isNaN(parsed)) return;
-    const m = Math.max(0, Math.min(9, parsed));
+  const handleSlotMaxChange = (lvl, raw) => {
+    const val = raw === '' ? '' : Math.max(0, Math.min(9, parseInt(raw, 10)));
+    const curUsed = currentSlots[lvl]?.used || 0;
     onUpdateChar({
       spellSlots: {
         ...currentSlots,
-        [lvl]: { max: m, used: Math.min(prev.used || 0, m) }
+        [lvl]: {
+          max: val,
+          used: typeof val === 'number' ? Math.min(curUsed, val) : curUsed
+        }
       }
     });
   };
 
-  const toggleSlotPip = (lvl, pipIndex) => {
-    const prev = currentSlots[lvl] || { max: 0, used: 0 };
-    const nextUsed = pipIndex < (prev.used || 0) ? pipIndex : pipIndex + 1;
+  const toggleSlotPip = (lvl, idx) => {
+    const slot = currentSlots[lvl] || { max: 0, used: 0 };
+    const nextUsed = idx < slot.used ? idx : idx + 1;
     onUpdateChar({
       spellSlots: {
         ...currentSlots,
-        [lvl]: { ...prev, used: nextUsed }
+        [lvl]: { ...slot, used: nextUsed }
       }
     });
   };
@@ -1737,8 +1621,8 @@ function CharacterSheetTab({
     if (!newSpell.name.trim()) return;
     const created = {
       ...newSpell,
-      level: Number(newSpell.level) || 0,
-      id: 'sp_' + Date.now().toString()
+      id: 'sp_' + Date.now().toString(),
+      prepared: true
     };
     onUpdateChar({ spells: [...spellsList, created] });
     setNewSpell({
@@ -1749,107 +1633,86 @@ function CharacterSheetTab({
       range: '60 фт.',
       components: 'В, С',
       duration: 'Мгновенная',
-      prepared: true,
       concentration: false,
       isAttack: false,
       damageDice: '',
       description: ''
     });
     setShowAddSpell(false);
-    showToast?.(`Заклинание «${created.name}» добавлено в книгу!`);
+    showToast(`Заклинание «${created.name}» добавлено!`);
   };
 
-  const toggleSpellPrepared = (spellId) => {
+  const toggleSpellPrepared = (id) => {
     onUpdateChar({
-      spells: spellsList.map((s) => (s.id === spellId ? { ...s, prepared: !s.prepared } : s))
+      spells: spellsList.map((s) => (s.id === id ? { ...s, prepared: !s.prepared } : s))
     });
   };
 
-  const removeSpell = (spellId) => {
-    onUpdateChar({
-      spells: spellsList.filter((s) => s.id !== spellId)
-    });
+  const removeSpell = (id) => {
+    onUpdateChar({ spells: spellsList.filter((s) => s.id !== id) });
   };
 
   const handleCastSpell = (sp) => {
     const lvl = Number(sp.level) || 0;
     if (lvl > 0) {
       const slot = currentSlots[lvl] || { max: 0, used: 0 };
-      if ((slot.max || 0) === 0 || (slot.used || 0) >= (slot.max || 0)) {
-        showToast?.(`⚠️ Нет свободных ячеек ${lvl} круга для «${sp.name}»!`);
-        return;
+      if ((slot.used || 0) < (slot.max || 0)) {
+        onUpdateChar({
+          spellSlots: {
+            ...currentSlots,
+            [lvl]: { ...slot, used: (slot.used || 0) + 1 }
+          }
+        });
+      } else {
+        showToast(`Нет свободных ячеек ${lvl} круга!`);
       }
-      onUpdateChar({
-        spellSlots: {
-          ...currentSlots,
-          [lvl]: { ...slot, used: (slot.used || 0) + 1 }
-        }
-      });
     }
-
-    const meta = {
-      level: lvl,
-      school: sp.school,
-      castingTime: sp.castingTime,
-      range: sp.range,
-      components: sp.components,
-      duration: sp.duration,
-      concentration: sp.concentration,
-      description: sp.description
-    };
-
     if (sp.isAttack && spellAbilityKey !== 'none') {
-      onRoll(`Заклинание (Атака): ${sp.name}`, `1d20${formatMod(spellAttackBonus)}`, meta);
-      if (sp.damageDice?.trim()) {
-        onRoll(`Урон заклинания: ${sp.name}`, sp.damageDice.trim());
-      }
-    } else if (sp.damageDice?.trim()) {
-      onRoll(`Заклинание: ${sp.name}`, sp.damageDice.trim(), meta);
+      onRoll(`Заклинание: ${sp.name} (Атака)`, `1d20${formatMod(spellAttackBonus)}`, sp);
+    } else if (sp.damageDice) {
+      onRoll(`Заклинание: ${sp.name}`, sp.damageDice, sp);
     } else {
-      onRoll(`Заклинание: ${sp.name}`, null, meta);
+      onRoll(sp.name, null, sp);
     }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+        <div className="flex flex-wrap items-center gap-2">
           {characters.map((c) => (
             <button
               key={c.id}
               onClick={() => onSelectChar(c.id)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                 c.id === activeChar.id
-                  ? 'bg-amber-500/20 border-amber-500 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              {c.avatar ? (
-                <img src={c.avatar} alt="" className="w-5 h-5 rounded-full object-cover" />
-              ) : (
-                <User className="w-4 h-4 text-amber-500" />
-              )}
-              <span>{c.name || 'Безымянный'}</span>
-              <span className="text-[10px] opacity-70">Ур. {c.level}</span>
+              {c.name || 'Безымянный'} (ур. {c.level || 1})
             </button>
           ))}
-
           <button
             onClick={onCreateChar}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold shrink-0"
+            className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" /> Новый герой
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] text-slate-400">
-            {saveStatus === 'saving' ? 'Сохранение...' : saveStatus === 'error' ? 'Ошибка сохранения' : '✓ Сохранено в облаке'}
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-slate-500">
+            {saveStatus === 'saving'
+              ? 'Сохранение...'
+              : saveStatus === 'error'
+              ? 'Ошибка сохранения'
+              : '✓ Сохранено в облаке'}
           </span>
           {characters.length > 1 && (
             <button
               onClick={() => onDeleteChar(activeChar.id)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400"
               title="Удалить текущего персонажа"
             >
               <Trash2 className="w-4 h-4" />
@@ -2753,25 +2616,11 @@ function CharacterSheetTab({
                     </span>
                     <span className="text-[10px] text-slate-500">
                       {activeChar.inspiration
-                        ? 'Активно — можно потратить на преимущество'
+                        ? 'Активно — даёт преимущество на один бросок атаки, спасбросок или проверку характеристики'
                         : 'Нажмите, чтобы отметить получение вдохновения'}
                     </span>
                   </div>
                 </button>
-
-                {activeChar.inspiration && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onRoll('Бросок со Вдохновением (Преимущество)', '2d20');
-                      onUpdateChar({ inspiration: false });
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] shrink-0 transition-colors"
-                    title="Сделать бросок 2d20 и потратить вдохновение"
-                  >
-                    Бросить 2d20
-                  </button>
-                )}
               </div>
             </div>
 
@@ -3231,15 +3080,20 @@ function CharacterSheetTab({
 // ============================================================================
 function LoreChronicleTab({
   user,
+  effectiveUid,
   profile,
-  campaignCode,
-  campaignInput,
-  setCampaignInput,
-  onJoinCampaign,
+  updateProfile,
+  worldsList,
+  activeWorldId,
+  setActiveWorldId,
   loreEntries,
   showToast
 }) {
   const isDM = profile.role === 'dm';
+  const [newWorldName, setNewWorldName] = useState('');
+  const [newWorldDesc, setNewWorldDesc] = useState('');
+  const [isCreatingWorld, setIsCreatingWorld] = useState(false);
+  const [joinWorldCode, setJoinWorldCode] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -3258,6 +3112,68 @@ function LoreChronicleTab({
     description: '',
     dmSecret: ''
   });
+
+  const joinedCodes = profile.joinedWorldCodes || [];
+  const availableWorlds = isDM
+    ? worldsList
+    : worldsList.filter(
+        (w) =>
+          joinedCodes.includes(w.code) ||
+          (Array.isArray(w.memberIds) && w.memberIds.includes(effectiveUid))
+      );
+
+  const activeWorld =
+    availableWorlds.find((w) => w.id === activeWorldId || w.code === activeWorldId) || null;
+
+  const handleSelectWorld = async (world) => {
+    const idToUse = world?.code || world?.id || '';
+    setActiveWorldId(idToUse);
+    setSelectedEntryId('');
+    await updateProfile({ activeWorldId: idToUse });
+  };
+
+  const handleCreateWorld = async (e) => {
+    e.preventDefault();
+    if (!user || !isDM || !newWorldName.trim()) return;
+    const code = generateCode();
+    const worldRef = doc(db, 'artifacts', appId, 'public', 'data', 'lore_worlds', code);
+    await setDoc(worldRef, {
+      code,
+      name: newWorldName.trim(),
+      description: newWorldDesc.trim(),
+      hostId: effectiveUid || user.uid,
+      hostName: profile.displayName,
+      memberIds: [effectiveUid || user.uid],
+      createdAt: Date.now()
+    });
+    setNewWorldName('');
+    setNewWorldDesc('');
+    setIsCreatingWorld(false);
+    setActiveWorldId(code);
+    await updateProfile({ activeWorldId: code });
+    showToast(`Мир «${newWorldName.trim()}» создан! Код: ${code}`);
+  };
+
+  const handleJoinWorldByCode = async (e) => {
+    e.preventDefault();
+    const clean = joinWorldCode.trim().toUpperCase();
+    if (!clean) return;
+    const found = worldsList.find((w) => (w.code || w.id)?.toUpperCase() === clean);
+    if (!found) {
+      showToast(`Мир с кодом ${clean} не найден.`);
+      return;
+    }
+    const worldCodeKey = found.code || found.id;
+    const nextJoined = Array.from(new Set([...joinedCodes, worldCodeKey]));
+    const nextMembers = Array.from(new Set([...(found.memberIds || []), effectiveUid]));
+    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'lore_worlds', found.id), {
+      memberIds: nextMembers
+    });
+    setJoinWorldCode('');
+    setActiveWorldId(worldCodeKey);
+    await updateProfile({ activeWorldId: worldCodeKey, joinedWorldCodes: nextJoined });
+    showToast(`Вы присоединились к миру «${found.name}»!`);
+  };
 
   const filteredEntries = loreEntries.filter((item) => {
     if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
@@ -3334,8 +3250,9 @@ function LoreChronicleTab({
 
   const handleSaveEntry = async (e) => {
     e.preventDefault();
-    if (!user || !formState.name.trim()) return;
-    const loreCol = collection(db, 'artifacts', appId, 'public', 'data', `lore_${campaignCode}`);
+    if (!user || !activeWorld || !formState.name.trim()) return;
+    const worldKey = activeWorld.code || activeWorld.id;
+    const loreCol = collection(db, 'artifacts', appId, 'public', 'data', `lore_${worldKey}`);
 
     if (editingEntry) {
       await updateDoc(doc(loreCol, editingEntry.id), {
@@ -3358,118 +3275,170 @@ function LoreChronicleTab({
   };
 
   const handleDeleteEntry = async (id) => {
-    if (!user) return;
-    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `lore_${campaignCode}`, id));
+    if (!user || !activeWorld) return;
+    const worldKey = activeWorld.code || activeWorld.id;
+    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `lore_${worldKey}`, id));
     if (selectedEntryId === id) setSelectedEntryId('');
     showToast('Запись удалена из хроники');
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+  if (!activeWorld) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-amber-400 flex items-center gap-2">
-              <BookOpen className="w-5 h-5" /> Хронология Мира и База Персонажей
+              <BookOpen className="w-5 h-5" /> Миры
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Общий код кампании позволяет всей партии видеть историю встреченных NPC, локаций и событий.
+              {isDM
+                ? 'Общий мир кампании, позволяет всей партии видеть историю встреченных NPC, локаций и событий.'
+                : 'Присоединитесь к миру по коду Мастера, чтобы открыть его хронику.'}
             </p>
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onJoinCampaign(campaignInput);
-            }}
-            className="flex items-center gap-2"
-          >
-            <div className="flex items-center bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5">
-              <span className="text-[11px] text-slate-500 mr-2">Код мира:</span>
-              <input
-                type="text"
-                value={campaignInput}
-                onChange={(e) => setCampaignInput(e.target.value.toUpperCase())}
-                className="w-24 bg-transparent font-mono text-xs font-bold text-amber-300 uppercase focus:outline-none"
-              />
-            </div>
+          {isDM ? (
             <button
-              type="submit"
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
-            >
-              Перейти
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const code = generateCode();
-                setCampaignInput(code);
-                onJoinCampaign(code);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500/25"
-              title="Создать новый уникальный код мира"
-            >
-              Новый мир
-            </button>
-          </form>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: 'all', label: 'Все записи', icon: BookOpen },
-              { id: 'npc', label: 'Персонажи (NPC)', icon: Users },
-              { id: 'event', label: 'События', icon: Scroll },
-              { id: 'location', label: 'Локации', icon: Compass }
-            ].map((tab) => {
-              const IconComp = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setCategoryFilter(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                    categoryFilter === tab.id
-                      ? 'bg-amber-500 text-slate-950 border-amber-400'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <IconComp className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
-            <div className="relative flex-1 sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Поиск по имени, городу, фракции..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            {categoryFilter === 'npc' && (
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300"
-              >
-                <option value="all">Все статусы</option>
-                <option value="alive">Жив</option>
-                <option value="dead">Мертв</option>
-                <option value="unknown">Неизвестно</option>
-              </select>
-            )}
-
-            <button
-              onClick={openCreateModal}
+              onClick={() => setIsCreatingWorld(!isCreatingWorld)}
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20"
             >
-              <Plus className="w-4 h-4" /> Добавить запись
+              <Plus className="w-4 h-4" /> Создать мир
+            </button>
+          ) : (
+            <form onSubmit={handleJoinWorldByCode} className="flex items-center gap-2">
+              <input
+                type="text"
+                maxLength={8}
+                placeholder="КОД МИРА"
+                value={joinWorldCode}
+                onChange={(e) => setJoinWorldCode(e.target.value.toUpperCase())}
+                className="w-32 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs uppercase tracking-widest text-amber-300 focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+              >
+                Присоединиться
+              </button>
+            </form>
+          )}
+        </div>
+
+        {isDM && isCreatingWorld && (
+          <form
+            onSubmit={handleCreateWorld}
+            className="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-3"
+          >
+            <h3 className="text-sm font-bold text-amber-400">Новый мир</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                required
+                placeholder="Название мира (напр. Забытые Королевства)"
+                value={newWorldName}
+                onChange={(e) => setNewWorldName(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                placeholder="Краткое описание (необязательно)"
+                value={newWorldDesc}
+                onChange={(e) => setNewWorldDesc(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsCreatingWorld(false)}
+                className="px-3 py-1.5 rounded-xl text-xs text-slate-400"
+              >
+                Отмена
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+              >
+                Создать мир
+              </button>
+            </div>
+          </form>
+        )}
+
+        {availableWorlds.length === 0 ? (
+          <div className="bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl p-12 text-center space-y-2">
+            <Compass className="w-10 h-10 text-slate-600 mx-auto" />
+            <p className="text-sm font-semibold text-slate-400">
+              {isDM ? 'Вы ещё не создали ни одного мира' : 'Вы ещё не присоединились ни к одному миру'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {isDM
+                ? 'Нажмите «Создать мир», чтобы начать вести хронику кампании.'
+                : 'Введите код мира, полученный от вашего Мастера.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {availableWorlds.map((w) => (
+              <div
+                key={w.id}
+                onClick={() => handleSelectWorld(w)}
+                className="bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-4 cursor-pointer transition-all space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-base text-amber-300 truncate">{w.name}</h3>
+                  <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] text-amber-400">
+                    {w.code || w.id}
+                  </span>
+                </div>
+                {w.description && (
+                  <p className="text-xs text-slate-400 line-clamp-2">{w.description}</p>
+                )}
+                <div className="text-[11px] text-slate-500 pt-1">
+                  Мастер: {w.hostName || 'Мастер'}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="border-b border-slate-800 pb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-amber-400 flex items-center gap-2">
+              <BookOpen className="w-5 h-5" /> Хронология Мира: {activeWorld.name}
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              История встреченных NPC, локаций и важных событий вашего приключения.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-xl bg-slate-950 border border-amber-500/30 font-mono text-xs text-amber-300 flex items-center gap-1.5">
+              Код: {activeWorld.code || activeWorld.id}
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(activeWorld.code || activeWorld.id);
+                  showToast('Код мира скопирован!');
+                }}
+                className="text-slate-400 hover:text-white"
+                title="Скопировать код мира"
+              >
+                <Copy className="w-3 h-3" />
+              </button>
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveWorldId('')}
+              className="px-3 py-1 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300"
+            >
+              Сменить мир
             </button>
           </div>
         </div>
@@ -3948,6 +3917,7 @@ function VttBattleTab({
   });
 
   const [mapUrlInput, setMapUrlInput] = useState('');
+  const [newMapTitle, setNewMapTitle] = useState('');
   const [selectedBestiaryId, setSelectedBestiaryId] = useState('');
   const viewportRef = useRef(null);
 
@@ -4013,6 +3983,8 @@ function VttBattleTab({
       hostId: user.uid,
       hostName: profile.displayName,
       mapImage: '',
+      activeMapId: '',
+      maps: [],
       gridEnabled: true,
       gridType: 'square',
       gridSize: 50,
@@ -4143,6 +4115,55 @@ function VttBattleTab({
     await updateDoc(roomRef, patch);
   };
 
+  const applyMapToRoom = async (mapImageUrl, mapId = '', title = '') => {
+    await updateRoomSettings({
+      mapImage: mapImageUrl || '',
+      activeMapId: mapId || ''
+    });
+    if (title) {
+      showToast(`Активирована карта: «${title}»`);
+    }
+  };
+
+  const saveMapToLibrary = async (imageUrl, customTitle = '') => {
+    if (!isRoomDM || !imageUrl?.trim()) return;
+    const existingMaps = Array.isArray(roomData?.maps) ? roomData.maps : [];
+    const cleanTitle =
+      customTitle.trim() || newMapTitle.trim() || `Карта #${existingMaps.length + 1}`;
+    const newMapItem = {
+      id: 'map_' + Date.now().toString() + Math.random().toString(36).slice(2, 5),
+      title: cleanTitle,
+      image: imageUrl.trim()
+    };
+    const nextMaps = [...existingMaps, newMapItem];
+    await updateRoomSettings({
+      maps: nextMaps,
+      activeMapId: newMapItem.id,
+      mapImage: newMapItem.image
+    });
+    setNewMapTitle('');
+    showToast(`Карта «${cleanTitle}» добавлена в список лобби!`);
+  };
+
+  const handleSelectSavedMap = async (mapItem) => {
+    if (!isRoomDM || !mapItem) return;
+    await applyMapToRoom(mapItem.image, mapItem.id, mapItem.title);
+  };
+
+  const handleDeleteSavedMap = async (mapId) => {
+    if (!isRoomDM) return;
+    const existingMaps = Array.isArray(roomData?.maps) ? roomData.maps : [];
+    const nextMaps = existingMaps.filter((m) => m.id !== mapId);
+    const patch = { maps: nextMaps };
+    if (roomData?.activeMapId === mapId) {
+      const fallback = nextMaps[0] || null;
+      patch.activeMapId = fallback ? fallback.id : '';
+      patch.mapImage = fallback ? fallback.image : '';
+    }
+    await updateRoomSettings(patch);
+    showToast('Карта удалена из набора лобби');
+  };
+
   const handleMapFileUpload = (e) => {
     if (!isRoomDM) return;
     const file = e.target.files?.[0];
@@ -4169,12 +4190,12 @@ function VttBattleTab({
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
         const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        await updateRoomSettings({ mapImage: compressedDataUrl });
-        showToast('Карта загружена на стол!');
+        await saveMapToLibrary(compressedDataUrl, newMapTitle.trim() || file.name.replace(/\.[^.]+$/, ''));
       };
       img.src = ev.target.result;
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleAddEnemyToken = async (e) => {
@@ -4303,7 +4324,7 @@ function VttBattleTab({
     if (!user || !roomCode) return;
     const target = tokens.find((t) => t.id === tokenId);
     if (!target) return;
-    if (!isRoomDM && target.ownerId !== user.uid) return;
+    if (!isRoomDM && target.ownerId !== user?.uid) return;
 
     const safePatch = { ...patch };
     if (!isRoomDM) {
@@ -5099,93 +5120,6 @@ function VttBattleTab({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1 gap-0.5">
-            {[
-              { id: 'move', label: 'Токены', icon: Move },
-              { id: 'ruler', label: 'Линейка', icon: Ruler },
-              { id: 'freehand', label: 'Кисть', icon: Pencil },
-              { id: 'circle', label: 'Сфера', icon: Circle },
-              { id: 'cone', label: 'Конус', icon: Triangle },
-              { id: 'line', label: 'Линия', icon: Minus },
-              { id: 'square', label: 'Куб', icon: Square }
-            ].map((item) => {
-              const IconComp = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setTool(item.id)}
-                  title={item.label}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
-                    tool === item.id
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <IconComp className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {['freehand', 'circle', 'cone', 'line', 'square'].includes(tool) && (
-            <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl px-2 py-1">
-              {AOE_COLORS.map((c) => (
-                <button
-                  key={c.hex}
-                  type="button"
-                  onClick={() => setDrawColor(c.hex)}
-                  style={{ backgroundColor: c.hex }}
-                  title={c.name}
-                  className={`w-4 h-4 rounded-full transition-transform ${
-                    drawColor === c.hex ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
-
-          {drawingsList.length > 0 && (
-            <div className="flex items-center gap-1">
-              <button
-                onClick={handleUndoLastDrawing}
-                className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300"
-                title="Убрать последний нарисованный элемент"
-              >
-                Убрать последний
-              </button>
-              <button
-                onClick={handleClearMyDrawings}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300"
-                title="Удалить только ваши рисунки и шаблоны"
-              >
-                Очистить мои
-              </button>
-              {isRoomDM && (
-                <button
-                  onClick={handleClearAllDrawings}
-                  className="px-2.5 py-1.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-[11px] text-rose-300"
-                  title="Очистить все рисунки на поле"
-                >
-                  Стереть всё
-                </button>
-              )}
-            </div>
-          )}
-
-          <button
-            onClick={() => setSnapToGrid(!snapToGrid)}
-            className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium hidden 2xl:flex items-center gap-1.5 ${
-              snapToGrid
-                ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                : 'bg-slate-950 border-slate-800 text-slate-400'
-            }`}
-          >
-            <Grid className="w-3.5 h-3.5" /> Сетка: {snapToGrid ? 'Вкл' : 'Выкл'}
-          </button>
-        </div>
-
         <div className="flex items-center gap-2">
           {isRoomDM ? (
             <>
@@ -5216,8 +5150,8 @@ function VttBattleTab({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 space-y-3">
+      <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen space-y-4">
+        <div className="relative">
           <div
             ref={viewportRef}
             onMouseDown={handlePointerDownCanvas}
@@ -5227,7 +5161,7 @@ function VttBattleTab({
             onTouchStart={handlePointerDownCanvas}
             onTouchMove={handlePointerMove}
             onTouchEnd={handlePointerUp}
-            className={`relative w-full h-[520px] sm:h-[620px] bg-slate-950 border-2 border-slate-800 rounded-2xl overflow-hidden select-none overscroll-contain touch-none shadow-inner ${
+            className={`relative w-full h-[72vh] min-h-[580px] max-h-[880px] bg-slate-950 border-y-2 border-slate-800 overflow-hidden select-none overscroll-contain touch-none shadow-inner ${
               tool !== 'move' ? 'cursor-crosshair' : isPanning ? 'cursor-grabbing' : 'cursor-grab'
             }`}
           >
@@ -5261,44 +5195,26 @@ function VttBattleTab({
                   style={{ opacity: roomData.gridOpacity ?? 0.35 }}
                 >
                   <defs>
-                    {roomData.gridType === 'hex' ? (
-                      <pattern
-                        id="vtt-hex-grid"
-                        width={gs * 1.732}
-                        height={gs * 1.5}
-                        patternUnits="userSpaceOnUse"
-                        x={gOffX}
-                        y={gOffY}
-                      >
-                        <path
-                          d={`M ${gs * 0.866} 0 L ${gs * 1.732} ${gs * 0.5} L ${gs * 1.732} ${gs} L ${gs * 0.866} ${gs * 1.5} L 0 ${gs} L 0 ${gs * 0.5} Z`}
-                          fill="none"
-                          stroke={roomData.gridColor || '#f59e0b'}
-                          strokeWidth="1.5"
-                        />
-                      </pattern>
-                    ) : (
-                      <pattern
-                        id="vtt-square-grid"
-                        width={gs}
-                        height={gs}
-                        patternUnits="userSpaceOnUse"
-                        x={gOffX}
-                        y={gOffY}
-                      >
-                        <path
-                          d={`M ${gs} 0 L 0 0 0 ${gs}`}
-                          fill="none"
-                          stroke={roomData.gridColor || '#f59e0b'}
-                          strokeWidth="1.5"
-                        />
-                      </pattern>
-                    )}
+                    <pattern
+                      id="vtt-square-grid"
+                      width={gs}
+                      height={gs}
+                      patternUnits="userSpaceOnUse"
+                      x={gOffX}
+                      y={gOffY}
+                    >
+                      <path
+                        d={`M ${gs} 0 L 0 0 0 ${gs}`}
+                        fill="none"
+                        stroke={roomData.gridColor || '#f59e0b'}
+                        strokeWidth="1.5"
+                      />
+                    </pattern>
                   </defs>
                   <rect
                     width="100%"
                     height="100%"
-                    fill={roomData.gridType === 'hex' ? 'url(#vtt-hex-grid)' : 'url(#vtt-square-grid)'}
+                    fill="url(#vtt-square-grid)"
                   />
                 </svg>
               )}
@@ -5406,14 +5322,106 @@ function VttBattleTab({
                     {liveRuler.ownerName || 'Игрок'}:
                   </span>
                 )}
-                Дистанция: <strong>{getRulerDistance()?.feet} фт.</strong> ({getRulerDistance()?.cells} кл.)
+                Дистанция: <strong>{getRulerDistance()?.feet} фт.</strong>
               </div>
             )}
+
+            {/* Плавающая панель инструментов по центру вверху карты */}
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-24px)] flex flex-wrap items-center justify-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-700/90 p-1.5 rounded-2xl shadow-2xl"
+            >
+              <div className="flex items-center bg-slate-950/90 border border-slate-800 rounded-xl p-1 gap-0.5">
+                {[
+                  { id: 'move', label: 'Токены', icon: Move },
+                  { id: 'ruler', label: 'Линейка', icon: Ruler },
+                  { id: 'freehand', label: 'Кисть', icon: Pencil },
+                  { id: 'circle', label: 'Сфера', icon: Circle },
+                  { id: 'cone', label: 'Конус', icon: Triangle },
+                  { id: 'line', label: 'Линия', icon: Minus },
+                  { id: 'square', label: 'Куб', icon: Square }
+                ].map((item) => {
+                  const IconComp = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setTool(item.id)}
+                      title={item.label}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                        tool === item.id
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <IconComp className="w-3.5 h-3.5" />
+                      <span className="hidden xl:inline">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {['freehand', 'circle', 'cone', 'line', 'square'].includes(tool) && (
+                <div className="flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-xl px-2 py-1">
+                  {AOE_COLORS.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setDrawColor(c.hex)}
+                      style={{ backgroundColor: c.hex }}
+                      title={c.name}
+                      className={`w-4 h-4 rounded-full transition-transform ${
+                        drawColor === c.hex ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {drawingsList.length > 0 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={handleUndoLastDrawing}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300"
+                    title="Убрать последний нарисованный элемент"
+                  >
+                    Убрать последний
+                  </button>
+                  <button
+                    onClick={handleClearMyDrawings}
+                    className="px-2.5 py-1 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300"
+                    title="Удалить только ваши рисунки и шаблоны"
+                  >
+                    Очистить мои
+                  </button>
+                  {isRoomDM && (
+                    <button
+                      onClick={handleClearAllDrawings}
+                      className="px-2.5 py-1 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-[11px] text-rose-300"
+                      title="Очистить все рисунки на поле"
+                    >
+                      Стереть всё
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <button
+                onClick={() => setSnapToGrid(!snapToGrid)}
+                className={`px-2.5 py-1 rounded-xl border text-xs font-medium hidden 2xl:flex items-center gap-1.5 ${
+                  snapToGrid
+                    ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-950/90 border-slate-800 text-slate-400'
+                }`}
+              >
+                <Grid className="w-3.5 h-3.5" /> Сетка: {snapToGrid ? 'Вкл' : 'Выкл'}
+              </button>
+            </div>
 
             <div
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
-              className="absolute top-3 right-3 z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700/90 p-1 rounded-xl shadow-lg"
+              className="absolute top-3 left-3 z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700/90 p-1 rounded-xl shadow-lg"
             >
               <button
                 type="button"
@@ -5456,694 +5464,700 @@ function VttBattleTab({
             </div>
           </div>
 
-          {isDmModeActive && (
-            <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-4 space-y-4">
+          {/* Правая колонка боевого стола поверх карты */}
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="lg:absolute lg:top-3 lg:right-3 lg:bottom-3 lg:w-[348px] z-20 px-3 sm:px-6 lg:px-0 mt-4 lg:mt-0 space-y-3 lg:overflow-y-auto lg:pr-1 pointer-events-auto"
+          >
+            <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 space-y-2 shadow-2xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-                  <Settings className="w-4 h-4" /> Настройки Карты и Тактической Сетки (Мастер)
+                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <Users className="w-4 h-4" /> Игроки в лобби ({membersList.length})
                 </h3>
-                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(roomData.gridEnabled)}
-                    onChange={(e) => updateRoomSettings({ gridEnabled: e.target.checked })}
-                    className="rounded accent-amber-500"
-                  />
-                  Показывать сетку
-                </label>
+                <span className="text-[10px] text-slate-500">Постоянная сессия</span>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-amber-500/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors">
-                  <Upload className="w-4 h-4" />
-                  <span>Загрузить файл карты с ПК</span>
-                  <input type="file" accept="image/*" onChange={handleMapFileUpload} className="hidden" />
-                </label>
-
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    placeholder="Или вставьте URL изображения карты..."
-                    value={mapUrlInput}
-                    onChange={(e) => setMapUrlInput(e.target.value)}
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (mapUrlInput.trim()) {
-                        updateRoomSettings({ mapImage: mapUrlInput.trim() });
-                        setMapUrlInput('');
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs"
-                  >
-                    OK
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-800">
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Тип сетки</label>
-                  <select
-                    value={roomData.gridType || 'square'}
-                    onChange={(e) => updateRoomSettings({ gridType: e.target.value })}
-                    className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs"
-                  >
-                    <option value="square">Квадраты (5 фт.)</option>
-                    <option value="hex">Гексы (Шестигр.)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">
-                    Размер клетки ({gs}px)
-                  </label>
-                  <input
-                    type="range"
-                    min={20}
-                    max={140}
-                    value={gs}
-                    onChange={(e) => updateRoomSettings({ gridSize: parseInt(e.target.value, 10) })}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Сдвиг X ({gOffX}px)</label>
-                  <input
-                    type="range"
-                    min={-100}
-                    max={100}
-                    value={gOffX}
-                    onChange={(e) => updateRoomSettings({ gridOffsetX: parseInt(e.target.value, 10) })}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Сдвиг Y ({gOffY}px)</label>
-                  <input
-                    type="range"
-                    min={-100}
-                    max={100}
-                    value={gOffY}
-                    onChange={(e) => updateRoomSettings({ gridOffsetY: parseInt(e.target.value, 10) })}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-
-                <div className="flex items-end gap-2">
-                  <div className="flex-1">
-                    <label className="text-[11px] text-slate-400 block mb-1">Цвет</label>
-                    <input
-                      type="color"
-                      value={roomData.gridColor || '#f59e0b'}
-                      onChange={(e) => updateRoomSettings({ gridColor: e.target.value })}
-                      className="w-full h-7 rounded bg-slate-950 border border-slate-800 cursor-pointer"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <label className="text-[11px] text-slate-400 block mb-1">Яркость</label>
-                    <input
-                      type="range"
-                      min={0.1}
-                      max={1}
-                      step={0.05}
-                      value={roomData.gridOpacity ?? 0.35}
-                      onChange={(e) => updateRoomSettings({ gridOpacity: parseFloat(e.target.value) })}
-                      className="w-full accent-amber-500"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-amber-400" /> Игроки в лобби ({membersList.length})
-              </h4>
-              <span className="text-[10px] text-slate-500">Постоянная сессия</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
               {membersList.length === 0 ? (
-                <span className="text-xs text-slate-500 italic">Игроки ещё не подключились</span>
+                <p className="text-xs text-slate-500 italic">Игроки ещё не подключились</p>
               ) : (
-                membersList.map((m) => {
-                  const isOnline = m.online && Date.now() - (m.lastSeen || 0) < 60000;
-                  return (
-                    <div
-                      key={m.uid}
-                      className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs flex items-center gap-1.5"
-                      title={isOnline ? 'В сети' : 'Офлайн (остаётся в лобби)'}
+                <div className="flex flex-wrap gap-1.5">
+                  {membersList.map((m, idx) => (
+                    <span
+                      key={m.uid || `${m.name || 'player'}_${idx}`}
+                      className="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-xs flex items-center gap-1.5"
                     >
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          isOnline ? 'bg-emerald-400' : 'bg-slate-600'
+                          m.online ? 'bg-emerald-400' : 'bg-slate-600'
                         }`}
                       />
-                      <span className="text-slate-200 font-medium">{m.name}</span>
-                    </div>
-                  );
-                })
+                      {m.name}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
-          </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                  Порядок Боя • Раунд {roomData.round || 1}
+            <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 space-y-3 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  Порядок боя • Раунд {roomData.round || 1}
                 </h3>
+                {isDmModeActive && sortedCombatants.length > 0 && (
+                  <button
+                    onClick={nextTurn}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1"
+                  >
+                    <span>След. ход</span> <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-              {isRoomDM && (
-                <button
-                  onClick={nextTurn}
-                  className="flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
-                >
-                  <span>След. ход</span>
-                  <SkipForward className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
 
-            <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
               {sortedCombatants.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-4">Нет токенов на поле</p>
+                <p className="text-xs text-slate-500 py-3 text-center">
+                  Нет токенов на поле
+                </p>
               ) : (
-                sortedCombatants.map((c, idx) => {
-                  const isTurn = idx === (roomData.activeTurnIndex || 0);
-                  const canEdit = isRoomDM || c.ownerId === user?.uid;
-                  const isEnemy = c.type === 'enemy';
-                  const isStatsHidden = isEnemy && (c.hideStats ?? true);
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {sortedCombatants.map((c, idx) => {
+                    const isTurn = (roomData.activeTurnIndex || 0) === idx;
+                    const isEnemy = c.type === 'enemy';
+                    const hideStats = !isRoomDM && isEnemy && (c.hideStats ?? true);
+                    const canEditToken = isRoomDM || c.ownerId === user?.uid;
 
-                  return (
-                    <div
-                      key={c.id}
-                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all relative ${
-                        isTurn
-                          ? 'bg-amber-500/15 border-amber-500 text-amber-100'
-                          : 'bg-slate-950 border-slate-800 text-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          disabled={!canEdit}
-                          value={c.initiative ?? ''}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => {
-                            const raw = e.target.value.replace(/[^0-9-]/g, '');
-                            updateToken(c.id, {
-                              initiative: raw === '' || raw === '-' ? raw : parseInt(raw, 10)
-                            });
-                          }}
-                          onBlur={() => {
-                            if (c.initiative === '' || c.initiative === '-') {
-                              updateToken(c.id, { initiative: 0 });
-                            }
-                          }}
-                          className="w-10 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs font-bold text-amber-400 disabled:opacity-70 focus:outline-none focus:border-amber-500"
-                          title="Инициатива"
-                        />
-                        {c.avatar ? (
-                          <img
-                            src={c.avatar}
-                            alt=""
-                            style={{ borderColor: c.color || '#38bdf8' }}
-                            className="w-7 h-7 rounded-full object-cover border shrink-0"
-                          />
-                        ) : (
-                          <div
-                            style={{ borderColor: c.color || '#38bdf8', color: c.color || '#38bdf8' }}
-                            className="w-7 h-7 rounded-full bg-slate-900 border flex items-center justify-center text-[10px] font-bold uppercase shrink-0"
-                          >
-                            {c.name?.slice(0, 2)}
-                          </div>
-                        )}
-                        <div className="truncate">
-                          <div className="text-xs font-bold truncate">{c.name}</div>
-                          <div className="text-[10px] text-slate-400">
-                            КД: {!isRoomDM && isStatsHidden ? '???' : c.ac || 10}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {!isRoomDM && isStatsHidden ? (
-                          <div className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-500">
-                            <Heart className="w-3 h-3 text-slate-600" />
-                            <span>???</span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 bg-slate-900 px-1.5 py-0.5 rounded-lg border border-slate-800 text-xs font-mono">
-                            <Heart className="w-3 h-3 text-rose-400" />
+                    return (
+                      <div
+                        key={c.id}
+                        className={`p-2.5 rounded-xl border transition-all ${
+                          isTurn
+                            ? 'bg-amber-500/20 border-amber-500'
+                            : 'bg-slate-950/90 border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <input
                               type="text"
                               inputMode="numeric"
-                              disabled={!canEdit}
-                              value={c.hpCurrent ?? ''}
-                              onFocus={(e) => e.target.select()}
+                              disabled={!canEditToken}
+                              value={c.initiative ?? 0}
                               onChange={(e) => {
-                                const raw = e.target.value.replace(/\D/g, '');
-                                updateToken(c.id, {
-                                  hpCurrent: raw === '' ? '' : parseInt(raw, 10)
-                                });
+                                const raw = e.target.value.replace(/(?!^)-|[^0-9-]/g, '');
+                                updateToken(c.id, { initiative: raw === '' || raw === '-' ? 0 : parseInt(raw, 10) });
                               }}
-                              onBlur={() => {
-                                if (c.hpCurrent === '') updateToken(c.id, { hpCurrent: 0 });
-                              }}
-                              className="w-9 bg-transparent text-center font-bold text-rose-300 disabled:opacity-70 focus:outline-none"
+                              className="w-9 py-0.5 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs font-bold text-amber-400"
+                              title="Инициатива"
                             />
-                            <span className="text-slate-600">/{c.hpMax}</span>
+                            <span className="font-bold text-xs text-slate-200 truncate">{c.name}</span>
                           </div>
-                        )}
 
-                        {isRoomDM && isEnemy && (
-                          <button
-                            type="button"
-                            onClick={() => updateToken(c.id, { hideStats: !isStatsHidden })}
-                            className={`p-1 rounded-lg border transition-colors ${
-                              isStatsHidden
-                                ? 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-300'
-                                : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
-                            }`}
-                            title={
-                              isStatsHidden
-                                ? 'КД и ХП скрыты от игроков (нажмите, чтобы показать)'
-                                : 'КД и ХП видны игрокам (нажмите, чтобы скрыть)'
-                            }
-                          >
-                            {isStatsHidden ? (
-                              <EyeOff className="w-3.5 h-3.5" />
-                            ) : (
-                              <Eye className="w-3.5 h-3.5" />
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isDmModeActive && isEnemy && (
+                              <button
+                                onClick={() => updateToken(c.id, { hideStats: !(c.hideStats ?? true) })}
+                                className={`p-1 rounded-lg border transition-colors ${
+                                  c.hideStats ?? true
+                                    ? 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-300'
+                                    : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                                }`}
+                                title={
+                                  c.hideStats ?? true
+                                    ? 'КД и ХП скрыты от игроков (нажмите, чтобы показать)'
+                                    : 'КД и ХП видны игрокам (нажмите, чтобы скрыть)'
+                                }
+                              >
+                                {c.hideStats ?? true ? (
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Eye className="w-3.5 h-3.5" />
+                                )}
+                              </button>
                             )}
-                          </button>
-                        )}
 
-                        {isRoomDM && (
-                          <button
-                            onClick={() => deleteToken(c.id)}
-                            className="p-1 text-slate-500 hover:text-rose-400"
-                            title="Убрать с карты"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                            {isDmModeActive && (
+                              <button
+                                onClick={() => deleteToken(c.id)}
+                                className="p-1 text-slate-500 hover:text-rose-400"
+                                title="Убрать токен с карты"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                          <div className="flex items-center gap-2">
+                            <span>
+                              КД:{' '}
+                              <strong className="text-sky-300 font-mono">
+                                {hideStats ? '???' : c.ac ?? 10}
+                              </strong>
+                            </span>
+                            <span>
+                              ХП:{' '}
+                              <strong className="text-rose-300 font-mono">
+                                {hideStats ? '???' : `${c.hpCurrent ?? 0}/${c.hpMax ?? 0}`}
+                              </strong>
+                            </span>
+                          </div>
+
+                          {canEditToken && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() =>
+                                  updateToken(c.id, { hpCurrent: Math.max(0, (c.hpCurrent || 0) - 1) })
+                                }
+                                className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-mono"
+                              >
+                                -1
+                              </button>
+                              <button
+                                onClick={() =>
+                                  updateToken(c.id, {
+                                    hpCurrent: Math.min(c.hpMax || 999, (c.hpCurrent || 0) + 1)
+                                  })
+                                }
+                                className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-mono"
+                              >
+                                +1
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
 
-          {isDmModeActive && (
-            <form
-              onSubmit={handleAddEnemyToken}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3"
-            >
-              <h4 className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                <Skull className="w-4 h-4" /> Добавить токен врага / NPC
-              </h4>
+            {isDmModeActive && (
+              <form
+                onSubmit={handleAddEnemyToken}
+                className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 space-y-3 shadow-2xl"
+              >
+                <h3 className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                  <Skull className="w-4 h-4" /> Добавить Существо / Врага
+                </h3>
 
-              <div className="bg-slate-950 border border-amber-500/30 rounded-xl p-2.5 space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1">
-                  <BookOpen className="w-3 h-3" /> Взять из Бестиария ({(bestiaryEntries || []).length})
-                </label>
-                <select
-                  value={selectedBestiaryId}
-                  onChange={(e) => handleSelectFromBestiary(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
-                >
-                  <option value="">— Выберите существо или настройте вручную —</option>
-                  {(bestiaryEntries || []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} (КД {m.ac}, HP {m.hp}, ПО {m.cr || '1/4'})
-                    </option>
-                  ))}
-                </select>
-              </div>
+                {bestiaryEntries.length > 0 && (
+                  <select
+                    value={selectedBestiaryId}
+                    onChange={(e) => handleSelectFromBestiary(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-amber-300"
+                  >
+                    <option value="">-- Выбрать из Бестиария кампании --</option>
+                    {bestiaryEntries.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} (КД {m.ac}, ХП {m.hp})
+                      </option>
+                    ))}
+                  </select>
+                )}
 
-              <div className="flex items-center gap-3 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-                <div
-                  style={{ borderColor: enemyForm.color }}
-                  className="w-12 h-12 rounded-full border-2 bg-slate-900 flex items-center justify-center overflow-hidden shrink-0"
-                >
-                  {enemyForm.avatar ? (
-                    <img src={enemyForm.avatar} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <span style={{ color: enemyForm.color }} className="font-extrabold text-xs uppercase">
-                      {enemyForm.name?.slice(0, 2) || 'ВР'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex-1 space-y-1.5 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer shrink-0">
-                      <ImageIcon className="w-3.5 h-3.5" /> Загрузить фото
-                      <input type="file" accept="image/*" onChange={handleEnemyAvatarUpload} className="hidden" />
-                    </label>
-                    {enemyForm.avatar && (
-                      <button
-                        type="button"
-                        onClick={() => setEnemyForm({ ...enemyForm, avatar: '' })}
-                        className="text-[11px] text-slate-500 hover:text-rose-400"
-                      >
-                        Сбросить
-                      </button>
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-slate-950/90 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                    {enemyForm.avatar ? (
+                      <img src={enemyForm.avatar} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <Skull className="w-4 h-4 text-rose-400/70" />
                     )}
                   </div>
                   <input
                     type="text"
-                    placeholder="Или вставьте URL портрета..."
-                    value={enemyForm.avatar?.startsWith('data:') ? '' : enemyForm.avatar}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, avatar: e.target.value })}
-                    className="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-amber-500"
+                    required
+                    placeholder="Имя врага"
+                    value={enemyForm.name}
+                    onChange={(e) => setEnemyForm({ ...enemyForm, name: e.target.value })}
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs"
                   />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  placeholder="Имя (Орк-вождь)"
-                  value={enemyForm.name}
-                  onChange={(e) => setEnemyForm({ ...enemyForm, name: e.target.value })}
-                  className="col-span-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
-                />
-                <div>
-                  <label className="text-[10px] text-slate-400 block">Хиты (HP)</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={enemyForm.hp}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, hp: e.target.value.replace(/\D/g, '') })}
-                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block">Класс Доспеха</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={enemyForm.ac}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, ac: e.target.value.replace(/\D/g, '') })}
-                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block">Инициатива</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={enemyForm.initiative}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) =>
-                      setEnemyForm({ ...enemyForm, initiative: e.target.value.replace(/[^0-9-]/g, '') })
-                    }
-                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block">Класс Доспеха</label>
-                  <input
-                    type="number"
-                    value={enemyForm.ac}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, ac: e.target.value })}
-                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block">Инициатива</label>
-                  <input
-                    type="number"
-                    value={enemyForm.initiative}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, initiative: e.target.value })}
-                    className="w-full px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block">Размер (клеток)</label>
-                  <select
-                    value={enemyForm.size}
-                    onChange={(e) => setEnemyForm({ ...enemyForm, size: Number(e.target.value) })}
-                    className="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs"
+                  <label
+                    className="p-2 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-800 text-amber-300 cursor-pointer"
+                    title="Загрузить портрет токена"
                   >
-                    <option value={1}>1x1 (Средний)</option>
-                    <option value={2}>2x2 (Большой)</option>
-                    <option value={3}>3x3 (Огромный)</option>
-                  </select>
+                    <Upload className="w-3.5 h-3.5" />
+                    <input type="file" accept="image/*" onChange={handleEnemyAvatarUpload} className="hidden" />
+                  </label>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-1.5">
-                  {['#ef4444', '#a855f7', '#10b981', '#f59e0b', '#64748b'].map((clr) => (
-                    <button
-                      type="button"
-                      key={clr}
-                      onClick={() => setEnemyForm({ ...enemyForm, color: clr })}
-                      style={{ backgroundColor: clr }}
-                      className={`w-5 h-5 rounded-full ${
-                        enemyForm.color === clr ? 'ring-2 ring-white scale-110' : 'opacity-70'
-                      }`}
+                <div className="grid grid-cols-4 gap-2 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block">ХП</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={enemyForm.hp}
+                      onChange={(e) =>
+                        setEnemyForm({ ...enemyForm, hp: parseInt(e.target.value.replace(/\D/g, '') || '0', 10) })
+                      }
+                      className="w-full px-2 py-1 rounded-lg bg-slate-950/90 border border-slate-800 font-mono text-center"
                     />
-                  ))}
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">КД</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={enemyForm.ac}
+                      onChange={(e) =>
+                        setEnemyForm({ ...enemyForm, ac: parseInt(e.target.value.replace(/\D/g, '') || '0', 10) })
+                      }
+                      className="w-full px-2 py-1 rounded-lg bg-slate-950/90 border border-slate-800 font-mono text-center"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Иниц.</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={enemyForm.initiative}
+                      onChange={(e) =>
+                        setEnemyForm({
+                          ...enemyForm,
+                          initiative: parseInt(e.target.value.replace(/(?!^)-|[^0-9-]/g, '') || '0', 10)
+                        })
+                      }
+                      className="w-full px-2 py-1 rounded-lg bg-slate-950/90 border border-slate-800 font-mono text-center"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Клеток</span>
+                    <select
+                      value={enemyForm.size}
+                      onChange={(e) => setEnemyForm({ ...enemyForm, size: Number(e.target.value) })}
+                      className="w-full px-1.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 font-mono"
+                    >
+                      <option value={1}>1x1</option>
+                      <option value={2}>2x2</option>
+                      <option value={3}>3x3</option>
+                    </select>
+                  </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+                  className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
                 >
-                  + На карту
+                  + Выставить на карту
                 </button>
-              </div>
-            </form>
-          )}
+              </form>
+            )}
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-              <MessageSquare className="w-4 h-4" /> Лог Бросков Комнаты
-            </h4>
-            <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
-              {roomLogs.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">
-                  Бросьте кубик или сотворите заклинание из листа персонажа, чтобы увидеть результат здесь.
-                </p>
-              ) : (
-                [...roomLogs].reverse().map((log) => (
-                  <div
-                    key={log.id}
-                    className={`p-2.5 rounded-xl border text-xs ${
-                      log.isCrit
-                        ? 'bg-emerald-950/50 border-emerald-500/50'
-                        : log.isFumble
-                        ? 'bg-rose-950/50 border-rose-500/50'
-                        : log.spellMeta
-                        ? 'bg-purple-950/35 border-purple-500/40'
-                        : 'bg-slate-950 border-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-amber-300">{log.roller}</span>
-                      {log.total !== null && log.total !== undefined && (
-                        <span className="font-mono font-extrabold text-sm text-white">{log.total}</span>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-300 mt-0.5">
-                      <span>{log.label}</span>
-                      {log.formula && (
-                        <span className="font-mono text-slate-400">
-                          {log.formula} [{log.rolls?.join('+')}]
-                        </span>
-                      )}
-                    </div>
-                    {log.spellMeta && (
-                      <div className="mt-1.5 pt-1.5 border-t border-purple-500/20 text-[11px] text-purple-200 space-y-0.5">
-                        <div className="text-[10px] text-purple-300">
-                          {log.spellMeta.level === 0 ? 'Заговор' : `${log.spellMeta.level} круг`} • {log.spellMeta.school} • {log.spellMeta.range}
-                        </div>
-                        {log.spellMeta.description && (
-                          <p className="text-[11px] text-slate-300 line-clamp-2">{log.spellMeta.description}</p>
+            <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 space-y-2 shadow-2xl">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <MessageSquare className="w-4 h-4" /> Лог стола и бросков
+              </h3>
+              <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                {roomLogs.length === 0 ? (
+                  <p className="text-xs text-slate-500">Броски участников появятся здесь...</p>
+                ) : (
+                  [...roomLogs].reverse().map((log) => (
+                    <div
+                      key={log.id}
+                      className="p-2 rounded-xl bg-slate-950/90 border border-slate-800/80 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-300 truncate">{log.roller}</span>
+                        {log.total !== null && (
+                          <span
+                            className={`font-mono font-extrabold ${
+                              log.isCrit
+                                ? 'text-emerald-400'
+                                : log.isFumble
+                                ? 'text-rose-400'
+                                : 'text-amber-400'
+                            }`}
+                          >
+                            {log.total}
+                          </span>
                         )}
                       </div>
-                    )}
-                  </div>
-                ))
-              )}
+                      <div className="text-[11px] text-slate-400">{log.label}</div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
+
+        {isDmModeActive && (
+          <div className="max-w-7xl mx-auto px-3 sm:px-6">
+            <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                  <Settings className="w-4 h-4" /> Настройки Карты и Тактической Сетки (Мастер)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => updateRoomSettings({ gridEnabled: !roomData.gridEnabled })}
+                  className={`px-3 py-1 rounded-xl text-xs font-semibold border ${
+                    roomData.gridEnabled
+                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  Сетка: {roomData.gridEnabled ? 'Показана' : 'Скрыта'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                <input
+                  type="text"
+                  placeholder="Название карты (Таверна, Лес...)"
+                  value={newMapTitle}
+                  onChange={(e) => setNewMapTitle(e.target.value)}
+                  className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
+                />
+                <input
+                  type="text"
+                  placeholder="URL изображения карты (https://...)"
+                  value={mapUrlInput}
+                  onChange={(e) => setMapUrlInput(e.target.value)}
+                  className="sm:col-span-5 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
+                />
+                <div className="sm:col-span-4 flex items-center gap-2">
+                  <label className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-amber-300 flex items-center justify-center gap-1.5 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" /> Загрузить файл
+                    <input type="file" accept="image/*" onChange={handleMapFileUpload} className="hidden" />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!mapUrlInput.trim()) return;
+                      await saveMapToLibrary(mapUrlInput, newMapTitle);
+                      setMapUrlInput('');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shrink-0"
+                  >
+                    + Добавить карту
+                  </button>
+                </div>
+              </div>
+
+              {(roomData.maps || []).length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" /> Сохранённые карты лобби ({(roomData.maps || []).length})
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      Нажмите на карту, чтобы переключить её для всех
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(roomData.maps || []).map((m, idx) => {
+                      const isActive =
+                        roomData.activeMapId
+                          ? roomData.activeMapId === m.id
+                          : roomData.mapImage === m.image;
+                      return (
+                        <div
+                          key={m.id || idx}
+                          className={`group flex items-center gap-1.5 rounded-xl border px-2 py-1.5 transition-all ${
+                            isActive
+                              ? 'bg-amber-500/20 border-amber-500 text-amber-200 shadow-sm'
+                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSavedMap(m)}
+                            className="flex items-center gap-2 text-left"
+                          >
+                            {m.image ? (
+                              <img
+                                src={m.image}
+                                alt={m.title}
+                                className="w-8 h-8 rounded-lg object-cover border border-slate-700 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
+                                <ImageIcon className="w-4 h-4 text-slate-500" />
+                              </div>
+                            )}
+                            <div className="max-w-[140px]">
+                              <div className="text-xs font-bold truncate">{m.title}</div>
+                              <div className="text-[10px] opacity-75">
+                                {isActive ? 'Активна на столе' : 'Нажмите для смены'}
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedMap(m.id)}
+                            className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-900"
+                            title="Удалить карту из набора"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-800">
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Размер клетки</span>
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md">
+                      {Number(roomData.gridSize) || 50} px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={20}
+                    max={160}
+                    step={1}
+                    value={Number(roomData.gridSize) || 50}
+                    onChange={(e) => updateRoomSettings({ gridSize: parseInt(e.target.value, 10) })}
+                    className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-slate-600">
+                    <span>20px</span>
+                    <span>160px</span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Сдвиг сетки X</span>
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md">
+                      {Number(roomData.gridOffsetX) || 0} px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-150}
+                    max={150}
+                    step={1}
+                    value={Number(roomData.gridOffsetX) || 0}
+                    onChange={(e) => updateRoomSettings({ gridOffsetX: parseInt(e.target.value, 10) })}
+                    className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-slate-600">
+                    <span>-150px</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoomSettings({ gridOffsetX: 0 })}
+                      className="text-slate-500 hover:text-amber-400 transition-colors"
+                    >
+                      0
+                    </button>
+                    <span>+150px</span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Сдвиг сетки Y</span>
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md">
+                      {Number(roomData.gridOffsetY) || 0} px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-150}
+                    max={150}
+                    step={1}
+                    value={Number(roomData.gridOffsetY) || 0}
+                    onChange={(e) => updateRoomSettings({ gridOffsetY: parseInt(e.target.value, 10) })}
+                    className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-slate-600">
+                    <span>-150px</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoomSettings({ gridOffsetY: 0 })}
+                      className="text-slate-500 hover:text-amber-400 transition-colors"
+                    >
+                      0
+                    </button>
+                    <span>+150px</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 // ============================================================================
-// ВКЛАДКА 4: БЕСТИАРИЙ (БАЗА МОНСТРОВ И СУЩЕСТВ КАМПАНИИ)
+// ВКЛАДКА 4: БЕСТИАРИЙ КАМПАНИИ
 // ============================================================================
-const DEFAULT_MONSTER_FORM = {
-  name: '',
-  creatureType: 'Гуманоид',
-  size: 'Средний',
-  cr: '1/4',
-  ac: 13,
-  hp: 11,
-  hpFormula: '2d8+2',
-  speed: '30 фт.',
-  avatar: '',
-  stats: { str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 8 },
-  savingThrows: '',
-  skills: '',
-  resistances: '',
-  senses: 'Тёмное зрение 60 фт., пассивная Внимательность 10',
-  languages: 'Общий',
-  traits: 'Тактика стаи: существо совершает с преимуществом броски атаки по цели, если в пределах 5 футов от неё находится союзник.',
-  actions: [
-    { id: 'act_1', name: 'Скимитар', bonus: '+4', damage: '1d6+2', desc: 'Рукопашная атака оружием: досягаемость 5 фт., одна цель.' }
-  ],
-  lore: ''
-};
-
-function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, showToast }) {
-  const [selectedMonsterId, setSelectedMonsterId] = useState('');
+function BestiaryTab({
+  user,
+  profile,
+  campaignCode,
+  bestiaryEntries,
+  onRoll,
+  showToast
+}) {
+  const isDM = profile.role === 'dm';
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMonsterId, setSelectedMonsterId] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(DEFAULT_MONSTER_FORM);
-  const [newAction, setNewAction] = useState({ name: '', bonus: '+4', damage: '1d8+2', desc: '' });
+  const [newAction, setNewAction] = useState({
+    name: '',
+    bonus: '+4',
+    damage: '1d6+2',
+    desc: ''
+  });
 
-  useEffect(() => {
-    if (bestiaryEntries.length === 0) {
-      setSelectedMonsterId('');
-      return;
-    }
-    if (!selectedMonsterId || !bestiaryEntries.some((m) => m.id === selectedMonsterId)) {
-      setSelectedMonsterId(bestiaryEntries[0].id);
-    }
-  }, [bestiaryEntries, selectedMonsterId]);
+  const [form, setForm] = useState({
+    name: '',
+    creatureType: 'Гуманоид',
+    size: 'Средний',
+    cr: '1/4',
+    ac: 12,
+    hp: 11,
+    hpFormula: '',
+    speed: '30 фт.',
+    avatar: '',
+    stats: { str: 10, dex: 12, con: 10, int: 10, wis: 10, cha: 10 },
+    skills: '',
+    resistances: '',
+    senses: '',
+    languages: 'Общий',
+    traits: '',
+    actions: [{ id: 'act_1', name: 'Атака оружием', bonus: '+4', damage: '1d6+2', desc: '' }]
+  });
 
   const filteredMonsters = bestiaryEntries.filter((m) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
       m.name?.toLowerCase().includes(q) ||
-      m.creatureType?.toLowerCase().includes(q) ||
+      (m.creatureType || m.type || '')?.toLowerCase().includes(q) ||
       String(m.cr || '').toLowerCase().includes(q)
     );
   });
 
-  const selectedMonster = bestiaryEntries.find((m) => m.id === selectedMonsterId) || null;
+  useEffect(() => {
+    if (filteredMonsters.length === 0) {
+      setSelectedMonsterId('');
+      return;
+    }
+    if (!selectedMonsterId || !filteredMonsters.some((m) => m.id === selectedMonsterId)) {
+      setSelectedMonsterId(filteredMonsters[0].id);
+    }
+  }, [filteredMonsters, selectedMonsterId]);
+
+  const selectedMonster =
+    filteredMonsters.find((m) => m.id === selectedMonsterId) ||
+    bestiaryEntries.find((m) => m.id === selectedMonsterId) ||
+    null;
 
   const openCreateForm = () => {
     setEditingId(null);
+    setNewAction({ name: '', bonus: '+4', damage: '1d6+2', desc: '' });
     setForm({
-      ...DEFAULT_MONSTER_FORM,
-      stats: { ...DEFAULT_MONSTER_FORM.stats },
-      actions: [{ id: 'act_' + Date.now(), name: 'Удар', bonus: '+3', damage: '1d6+1', desc: '' }]
+      name: '',
+      creatureType: 'Гуманоид',
+      size: 'Средний',
+      cr: '1/4',
+      ac: 12,
+      hp: 11,
+      hpFormula: '',
+      speed: '30 фт.',
+      avatar: '',
+      stats: { str: 10, dex: 12, con: 10, int: 10, wis: 10, cha: 10 },
+      skills: '',
+      resistances: '',
+      senses: '',
+      languages: 'Общий',
+      traits: '',
+      actions: [{ id: 'act_1', name: 'Атака оружием', bonus: '+4', damage: '1d6+2', desc: '' }]
     });
     setIsEditing(true);
   };
 
-  const openEditForm = (monster) => {
-    setEditingId(monster.id);
+  const openEditForm = (m) => {
+    setEditingId(m.id);
+    setNewAction({ name: '', bonus: '+4', damage: '1d6+2', desc: '' });
     setForm({
-      name: monster.name || '',
-      creatureType: monster.creatureType || 'Монстр',
-      size: monster.size || 'Средний',
-      cr: monster.cr || '1',
-      ac: monster.ac ?? 12,
-      hp: monster.hp ?? 15,
-      hpFormula: monster.hpFormula || '',
-      speed: monster.speed || '30 фт.',
-      avatar: monster.avatar || '',
-      stats: {
-        str: monster.stats?.str ?? 10,
-        dex: monster.stats?.dex ?? 10,
-        con: monster.stats?.con ?? 10,
-        int: monster.stats?.int ?? 10,
-        wis: monster.stats?.wis ?? 10,
-        cha: monster.stats?.cha ?? 10
-      },
-      savingThrows: monster.savingThrows || '',
-      skills: monster.skills || '',
-      resistances: monster.resistances || '',
-      senses: monster.senses || '',
-      languages: monster.languages || '',
-      traits: monster.traits || '',
-      actions: Array.isArray(monster.actions) ? monster.actions : [],
-      lore: monster.lore || ''
+      name: m.name || '',
+      creatureType: m.creatureType || m.type || 'Гуманоид',
+      size: m.size || 'Средний',
+      cr: m.cr || '1',
+      ac: m.ac ?? 12,
+      hp: m.hp ?? 15,
+      hpFormula: m.hpFormula || '',
+      speed: m.speed || '30 фт.',
+      avatar: m.avatar || '',
+      stats: m.stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      skills: m.skills || '',
+      resistances: m.resistances || '',
+      senses: m.senses || '',
+      languages: m.languages || '',
+      traits: m.traits || '',
+      actions: Array.isArray(m.actions) ? m.actions : []
     });
     setIsEditing(true);
+  };
+
+  const handleAddActionToForm = () => {
+    if (!newAction.name.trim()) return;
+    const created = {
+      id: 'act_' + Date.now().toString(),
+      name: newAction.name.trim(),
+      bonus: newAction.bonus.trim() || '+0',
+      damage: newAction.damage.trim() || '1d6',
+      desc: newAction.desc.trim()
+    };
+    setForm((prev) => ({
+      ...prev,
+      actions: [...(prev.actions || []), created]
+    }));
+    setNewAction({ name: '', bonus: '+4', damage: '1d6+2', desc: '' });
   };
 
   const handleMonsterAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressImageFile(file, 360, 0.8);
+      const dataUrl = await compressImageFile(file, 360, 0.82);
       setForm((prev) => ({ ...prev, avatar: dataUrl }));
-      showToast('Изображение существа загружено');
+      showToast('Портрет существа загружен!');
     } catch {
-      showToast('Не удалось загрузить картинку');
+      showToast('Не удалось обработать изображение.');
     }
-  };
-
-  const handleAddActionToForm = () => {
-    if (!newAction.name.trim()) return;
-    setForm((prev) => ({
-      ...prev,
-      actions: [...(prev.actions || []), { ...newAction, id: 'act_' + Date.now() }]
-    }));
-    setNewAction({ name: '', bonus: '+4', damage: '1d8+2', desc: '' });
   };
 
   const handleSaveMonster = async (e) => {
     e.preventDefault();
     if (!user || !form.name.trim()) return;
     const colRef = collection(db, 'artifacts', appId, 'public', 'data', `bestiary_${campaignCode}`);
-
     const payload = {
       ...form,
       ac: Number(form.ac) || 10,
-      hp: Number(form.hp) || 1,
-      updatedAt: Date.now()
+      hp: Number(form.hp) || 1
     };
-
     if (editingId) {
-      await updateDoc(doc(colRef, editingId), payload);
+      await updateDoc(doc(colRef, editingId), { ...payload, updatedAt: Date.now() });
       setSelectedMonsterId(editingId);
-      showToast(`Карточка «${form.name}» обновлена`);
+      showToast('Карточка существа обновлена');
     } else {
-      const created = await addDoc(colRef, {
-        ...payload,
-        authorId: user.uid,
-        authorName: profile.displayName,
-        createdAt: Date.now()
-      });
+      const created = await addDoc(colRef, { ...payload, createdAt: Date.now() });
       setSelectedMonsterId(created.id);
-      showToast(`Существо «${form.name}» добавлено в Бестиарий!`);
+      showToast('Существо добавлено в бестиарий!');
     }
     setIsEditing(false);
+    setEditingId(null);
   };
 
   const handleDeleteMonster = async (id) => {
     if (!user) return;
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `bestiary_${campaignCode}`, id));
     if (selectedMonsterId === id) setSelectedMonsterId('');
-    showToast('Существо удалено из Бестиария');
+    showToast('Существо удалено из бестиария');
   };
 
   return (
@@ -6154,12 +6168,11 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
             <h2 className="text-base font-bold text-amber-400 flex items-center gap-2">
               <Skull className="w-5 h-5 text-rose-400" /> Бестиарий
             </h2>
-            <span className="text-[11px] text-slate-500">Мир: {campaignCode}</span>
           </div>
 
           <button
             onClick={openCreateForm}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all"
+            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all"
           >
             <Plus className="w-4 h-4" /> Добавить
           </button>
@@ -6169,7 +6182,7 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
           <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Поиск по названию, типу или ПО..."
+            placeholder="Поиск..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
@@ -6344,15 +6357,6 @@ function BestiaryTab({ user, profile, campaignCode, bestiaryEntries, onRoll, sho
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => setForm({ ...form, hp: e.target.value.replace(/\D/g, '') })}
                   className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-rose-300 focus:outline-none focus:border-amber-500"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Хиты (HP)</label>
-                <input
-                  type="number"
-                  value={form.hp}
-                  onChange={(e) => setForm({ ...form, hp: e.target.value })}
-                  className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-rose-300"
                 />
               </div>
               <div>
