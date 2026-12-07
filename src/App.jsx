@@ -71,7 +71,7 @@ const SKILLS = [
   { key: 'history', label: 'История', ability: 'int' },
   { key: 'insight', label: 'Проницательность', ability: 'wis' },
   { key: 'intimidation', label: 'Запугивание', ability: 'cha' },
-  { key: 'investigation', label: 'Расследование', ability: 'int' },
+  { key: 'investigation', label: 'Анализ', ability: 'int' },
   { key: 'medicine', label: 'Медицина', ability: 'wis' },
   { key: 'nature', label: 'Природа', ability: 'int' },
   { key: 'perception', label: 'Внимательность', ability: 'wis' },
@@ -1557,6 +1557,7 @@ function CharacterSheetTab({
   showToast
 }) {
   const [sheetSubTab, setSheetSubTab] = useState('main');
+  const [charToDelete, setCharToDelete] = useState(null);
   const [newAttack, setNewAttack] = useState({ name: '', bonus: '+0', damage: '1d6', type: 'Рубящий' });
   const [editingAttackId, setEditingAttackId] = useState(null);
   const [editingAttackData, setEditingAttackData] = useState({
@@ -1595,6 +1596,18 @@ function CharacterSheetTab({
     : 0;
   const passivePerception =
     10 + getModifier(activeChar.stats?.wis) + perceptionProfLevel * profBonus;
+
+  const insightProfLevel = activeChar.skillProfs?.insight
+    ? Number(activeChar.skillProfs.insight)
+    : 0;
+  const passiveInsight =
+    10 + getModifier(activeChar.stats?.wis) + insightProfLevel * profBonus;
+
+  const investigationProfLevel = activeChar.skillProfs?.investigation
+    ? Number(activeChar.skillProfs.investigation)
+    : 0;
+  const passiveInvestigation =
+    10 + getModifier(activeChar.stats?.int) + investigationProfLevel * profBonus;
 
   const spellAbilityKey = activeChar.spellcastingAbility || 'none';
   const spellAbilityMod =
@@ -1685,10 +1698,19 @@ function CharacterSheetTab({
   const saveEditAttack = (e) => {
     e.preventDefault();
     const updated = (activeChar.attacks || []).map((a) =>
-      a.id === editingAttackId ? { ...a, ...editingAttackData } : a
+      a.id === editingAttackId
+        ? {
+            ...a,
+            name: editingAttackData.name.trim() || a.name,
+            bonus: editingAttackData.bonus.trim() || '+0',
+            damage: editingAttackData.damage.trim() || '1d6',
+            type: editingAttackData.type.trim() || 'Обычный'
+          }
+        : a
     );
     onUpdateChar({ attacks: updated });
     setEditingAttackId(null);
+    showToast('Атака обновлена!');
   };
 
   const removeAttack = (id) => {
@@ -1697,16 +1719,35 @@ function CharacterSheetTab({
 
   const handleLongRest = () => {
     const resetSlots = {};
-    [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((lvl) => {
-      resetSlots[lvl] = { max: currentSlots[lvl]?.max || 0, used: 0 };
+    Object.keys(currentSlots).forEach((lvl) => {
+      resetSlots[lvl] = { ...currentSlots[lvl], used: 0 };
     });
     onUpdateChar({
-      hpCurrent: activeChar.hpMax || 10,
-      hpTemp: 0,
-      spellSlots: resetSlots,
-      deathSaves: { successes: 0, failures: 0 }
+      hpCurrent: activeChar.hpMax,
+      spellSlots: resetSlots
     });
     showToast('Долгий отдых завершён: хиты и ячейки заклинаний восстановлены!');
+  };
+
+  const handleShortRest = () => {
+    const diceStr = String(activeChar.hitDice || '1d8').trim();
+    const match = diceStr.match(/(\d+)?\s*[dдк]\s*(\d+)/i);
+    const dieSides = match ? parseInt(match[2], 10) : 8;
+    const conMod = getModifier(activeChar.stats?.con);
+    const rolled = Math.floor(Math.random() * dieSides) + 1;
+    const healed = Math.max(1, rolled + conMod);
+    const curHp = Number(activeChar.hpCurrent) || 0;
+    const maxHp = Number(activeChar.hpMax) || 10;
+    const nextHp = Math.min(maxHp, curHp + healed);
+    const actualHealed = nextHp - curHp;
+
+    if (actualHealed > 0) {
+      onUpdateChar({ hpCurrent: nextHp });
+      onRoll(`Короткий отдых (кость хитов)`, `1d${dieSides}${formatMod(conMod)}`);
+      showToast(`Короткий отдых: восстановлено ${actualHealed} HP (${rolled} ${formatMod(conMod)}).`);
+    } else {
+      showToast('Короткий отдых завершён (хиты уже на максимуме).');
+    }
   };
 
   const handleSlotMaxChange = (lvl, raw) => {
@@ -1840,7 +1881,7 @@ function CharacterSheetTab({
           </span>
           {characters.length > 1 && (
             <button
-              onClick={() => onDeleteChar(activeChar.id)}
+              onClick={() => setCharToDelete(activeChar)}
               className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400"
               title="Удалить текущего персонажа"
             >
@@ -1849,6 +1890,39 @@ function CharacterSheetTab({
           )}
         </div>
       </div>
+
+      {charToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-rose-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <h3 className="text-base font-bold text-rose-300">Подтверждение удаления персонажа</h3>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Вы действительно хотите удалить персонажа{' '}
+              <strong className="text-amber-300">«{charToDelete.name || 'Безымянный'}»</strong>?
+              Это действие нельзя отменить.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCharToDelete(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = charToDelete.id;
+                  setCharToDelete(null);
+                  await onDeleteChar(id);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+              >
+                Удалить персонажа
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-slate-900 border border-amber-500/25 rounded-2xl p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
@@ -1986,13 +2060,23 @@ function CharacterSheetTab({
           </button>
         </div>
 
-        <button
-          onClick={handleLongRest}
-          className="px-3.5 py-2 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
-          title="Восстановить все хиты и ячейки заклинаний"
-        >
-          <Moon className="w-3.5 h-3.5 text-amber-300" /> Долгий отдых
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleShortRest}
+            className="px-3.5 py-2 rounded-xl bg-teal-950/70 hover:bg-teal-900/80 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+            title="Потратить кость хитов (1к + мод. ТЕЛ) и восстановить хиты"
+          >
+            <Heart className="w-3.5 h-3.5 text-emerald-400" /> Короткий отдых
+          </button>
+
+          <button
+            onClick={handleLongRest}
+            className="px-3.5 py-2 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+            title="Восстановить все хиты и ячейки заклинаний"
+          >
+            <Moon className="w-3.5 h-3.5 text-amber-300" /> Долгий отдых
+          </button>
+        </div>
       </div>
 
       {sheetSubTab === 'spells' && (
@@ -2610,24 +2694,34 @@ function CharacterSheetTab({
               );
             })}
 
-            <div className="bg-slate-900 border border-amber-500/35 rounded-2xl px-4 py-3 flex items-center justify-between shadow-md">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
-                  <Eye className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-200 block">
-                    Пассивная Мудрость (Внимательность)
+            <div className="bg-slate-900 border border-amber-500/35 rounded-2xl p-3.5 space-y-2 shadow-md">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span>Пассивные чувства</span>
+              </div>
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800/90">
+                  <span className="text-slate-200 font-medium">Пассивная Мудрость (Внимательность)</span>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-amber-500/35 font-mono text-sm font-extrabold text-amber-400">
+                    {passivePerception}
                   </span>
-                  <span className="text-[10px] text-slate-500">
-                    10 + мод. МДР ({formatMod(getModifier(activeChar.stats?.wis))})
-                    {perceptionProfLevel > 0 ? ` + Внимательность (${formatMod(perceptionProfLevel * profBonus)})` : ''}
+                </div>
+
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800/90">
+                  <span className="text-slate-200 font-medium">Пассивная Мудрость (Проницательность)</span>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-amber-500/35 font-mono text-sm font-extrabold text-amber-400">
+                    {passiveInsight}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800/90">
+                  <span className="text-slate-200 font-medium">Пассивный Интеллект (Анализ)</span>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-amber-500/35 font-mono text-sm font-extrabold text-amber-400">
+                    {passiveInvestigation}
                   </span>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-xl bg-slate-950 border border-amber-500/40 font-mono text-lg font-extrabold text-amber-400">
-                {passivePerception}
-              </span>
             </div>
           </div>
 
