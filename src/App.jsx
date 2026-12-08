@@ -23,14 +23,13 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import {
-  Sword, Shield, Scroll, Users, Dices,
-  Plus, Trash2, Edit3, Eye, EyeOff, Search, Compass,
-  Crown, User, Heart, Zap, Sparkles, Navigation,
-  Grid, Move, Ruler, SkipForward, Check, X,
-  Copy, Upload, Settings, MessageSquare,
-  BookOpen, Skull, ZoomIn, ZoomOut, RotateCcw, Backpack, Award,
-  Wand2, Flame, Pencil, Circle, Triangle, Square, Minus,
-  LogOut, DoorOpen, Moon, Image as ImageIcon, Mail, Lock, KeyRound
+  LogOut, DoorOpen, Moon, Image as ImageIcon, Mail, Lock, KeyRound,
+  CloudRain, Volume2, VolumeX, Dices, X, User, Shield, BookOpen, Skull,
+  Sword, Crown, Check, Edit3, Sparkles, Plus, Trash2, Upload, Heart,
+  Wand2, Flame, Scroll, Award, Backpack, Eye, Zap, Navigation, Users,
+  Compass, Search, Copy, EyeOff, Move, Ruler, Pencil, Circle, Triangle,
+  Minus, Square, Grid, ZoomOut, ZoomIn, RotateCcw, SkipForward,
+  MessageSquare, Settings
 } from 'lucide-react';
 
 // ============================================================================
@@ -301,6 +300,24 @@ export default function App() {
     savedRooms: []
   });
   const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+        setIsEditingProfile(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, [profileMenuOpen]);
 
   const effectiveUid = virtualAccountId || user?.uid || '';
 
@@ -1212,7 +1229,13 @@ export default function App() {
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>{authTab === 'register' ? 'Зарегистрироваться и войти' : 'Войти в аккаунт'}</span>
+                <span>
+                  {authLoading
+                    ? 'Подождите...'
+                    : authTab === 'register'
+                    ? 'Создать аккаунт и войти'
+                    : 'Войти в мир'}
+                </span>
               </button>
             </form>
           </div>
@@ -1223,106 +1246,160 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90">
+      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-amber-500/20">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center shadow-md shadow-amber-500/20">
               <Dices className="w-5 h-5 text-slate-950 stroke-[2.5]" />
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-wider text-amber-400 leading-none">
+              <h1 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-400 leading-none">
                 ULTIMA DRACONIS
               </h1>
-              <span className="text-[10px] text-slate-500 font-medium">D&D 5e VTT & Chronicae</span>
+              <span className="text-[10px] text-slate-400 tracking-wider uppercase">
+                D&D 5e VTT & Companion
+              </span>
             </div>
           </div>
 
-          <nav className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1 order-3 sm:order-2 w-full sm:w-auto justify-around sm:justify-start">
+          <nav className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 order-3 sm:order-2 w-full sm:w-auto justify-around">
             {[
-              { id: 'character', label: 'Лист героя', icon: Shield },
+              { id: 'character', label: 'Персонаж', icon: Shield },
               { id: 'lore', label: 'Хроника', icon: BookOpen },
               { id: 'bestiary', label: 'Бестиарий', icon: Skull },
               { id: 'battle', label: 'Боевой стол', icon: Sword }
             ].map((tab) => {
-              const IconComp = tab.icon;
-              const isActive = activeTab === tab.id;
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                    isActive
-                      ? 'bg-amber-500 text-slate-950 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/70'
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    active
+                      ? 'bg-amber-500 text-slate-950 shadow-sm shadow-amber-500/30'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                   }`}
                 >
-                  <IconComp className="w-3.5 h-3.5" />
+                  <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2 order-2 sm:order-3">
-            <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5">
-              <button
-                onClick={() => updateProfile({ role: 'player' })}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
-                  profile.role !== 'dm'
-                    ? 'bg-sky-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <User className="w-3 h-3" /> Игрок
-              </button>
-              <button
-                onClick={() => updateProfile({ role: 'dm' })}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
-                  profile.role === 'dm'
-                    ? 'bg-purple-500 text-black'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Crown className="w-3 h-3" /> Мастер
-              </button>
-            </div>
-
-            {isEditingProfile ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setIsEditingProfile(false);
-                }}
-                className="flex items-center gap-1"
-              >
-                <input
-                  type="text"
-                  value={profile.displayName}
-                  onChange={(e) => updateProfile({ displayName: e.target.value })}
-                  className="w-28 px-2 py-1 rounded-lg bg-slate-900 border border-amber-500 text-xs"
-                />
-                <button type="submit" className="p-1 text-emerald-400">
-                  <Check className="w-4 h-4" />
-                </button>
-              </form>
-            ) : (
-              <button
-                onClick={() => setIsEditingProfile(true)}
-                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs text-slate-300"
-                title="Изменить имя игрока"
-              >
-                <span className="truncate max-w-[110px]">{profile.displayName}</span>
-                <Edit3 className="w-3 h-3 text-slate-500" />
-              </button>
-            )}
-
+          <div ref={profileMenuRef} className="relative order-2 sm:order-3">
             <button
-              onClick={handleSignOutAccount}
-              className="p-2 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 transition-colors"
-              title="Выйти из аккаунта"
+              type="button"
+              onClick={() => setProfileMenuOpen((prev) => !prev)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/40 text-xs text-slate-200 transition-all shadow-sm"
+              title="Меню профиля, роли и выхода"
             >
-              <LogOut className="w-4 h-4" />
+              {profile.role === 'dm' ? (
+                <Crown className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              ) : (
+                <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              )}
+              <span className="font-semibold truncate max-w-[120px]">{profile.displayName}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                  profile.role === 'dm'
+                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                    : 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                }`}
+              >
+                {profile.role === 'dm' ? 'Мастер' : 'Игрок'}
+              </span>
             </button>
+
+            {profileMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-3.5 shadow-2xl z-50 space-y-3">
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    Роль за столом
+                  </span>
+                  <div className="grid grid-cols-2 bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateProfile({ role: 'player' })}
+                      className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        profile.role !== 'dm'
+                          ? 'bg-sky-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <User className="w-3.5 h-3.5" /> Игрок
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateProfile({ role: 'dm' })}
+                      className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        profile.role === 'dm'
+                          ? 'bg-purple-500 text-black shadow-sm'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Crown className="w-3.5 h-3.5" /> Мастер
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    Имя игрока
+                  </span>
+                  {isEditingProfile ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setIsEditingProfile(false);
+                      }}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        maxLength={30}
+                        value={profile.displayName}
+                        onChange={(e) => updateProfile({ displayName: e.target.value.slice(0, 30) })}
+                        className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-amber-500 text-xs text-slate-100 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="p-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30"
+                        title="Сохранить имя"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingProfile(true)}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs text-slate-200 transition-colors"
+                    >
+                      <span className="truncate">{profile.displayName}</span>
+                      <span className="flex items-center gap-1 text-[11px] text-amber-400 font-semibold shrink-0">
+                        <Edit3 className="w-3.5 h-3.5" /> Изменить
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleSignOutAccount();
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Выйти из аккаунта
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -1568,6 +1645,24 @@ function CharacterSheetTab({
   });
   const [spellLevelFilter, setSpellLevelFilter] = useState('all');
   const [showAddSpell, setShowAddSpell] = useState(false);
+  const [spellAbilityOpen, setSpellAbilityOpen] = useState(false);
+  const spellAbilityRef = useRef(null);
+
+  useEffect(() => {
+    if (!spellAbilityOpen) return;
+    const handleOutside = (e) => {
+      if (spellAbilityRef.current && !spellAbilityRef.current.contains(e.target)) {
+        setSpellAbilityOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [spellAbilityOpen]);
+
   const [newSpell, setNewSpell] = useState({
     name: '',
     level: 1,
@@ -2082,20 +2177,75 @@ function CharacterSheetTab({
       {sheetSubTab === 'spells' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-4">
+            <div ref={spellAbilityRef} className="relative bg-slate-900 border border-purple-500/30 rounded-2xl p-4">
               <label className="text-[11px] uppercase tracking-wider text-slate-400 block mb-1.5">
                 Базовая характеристика заклинаний
               </label>
-              <select
-                value={spellAbilityKey}
-                onChange={(e) => onUpdateChar({ spellcastingAbility: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm font-bold text-purple-300 focus:outline-none focus:border-purple-500"
-              >
-                <option value="none">Нет (не заклинатель)</option>
-                <option value="int">Интеллект (Волшебник, Изобретатель)</option>
-                <option value="wis">Мудрость (Жрец, Друид, Следопыт)</option>
-                <option value="cha">Харизма (Бард, Колдун, Паладин, Чародей)</option>
-              </select>
+              {(() => {
+                const options = [
+                  { value: 'none', title: 'Нет (не заклинатель)', sub: 'Заклинания без базовой характеристики' },
+                  { value: 'int', title: 'Интеллект', sub: 'Волшебник, Изобретатель, Мистический рыцарь' },
+                  { value: 'wis', title: 'Мудрость', sub: 'Жрец, Друид, Следопыт, Монах' },
+                  { value: 'cha', title: 'Харизма', sub: 'Бард, Колдун, Паладин, Чародей' }
+                ];
+                const currentOpt = options.find((o) => o.value === spellAbilityKey) || options[0];
+                return (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setSpellAbilityOpen((prev) => !prev)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-950/80 border border-slate-800 hover:border-purple-500/50 text-left flex items-center justify-between gap-2 transition-all shadow-inner"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-purple-300 truncate">{currentOpt.title}</div>
+                        <div className="text-[10px] text-slate-500 truncate">{currentOpt.sub}</div>
+                      </div>
+                      <svg
+                        className={`w-4 h-4 text-purple-400 shrink-0 transition-transform duration-200 ${
+                          spellAbilityOpen ? 'rotate-180' : ''
+                        }`}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </button>
+
+                    {spellAbilityOpen && (
+                      <div className="absolute left-0 right-0 mt-2 bg-slate-900/95 backdrop-blur-xl border border-purple-500/40 rounded-2xl p-1.5 shadow-2xl z-30 space-y-1">
+                        {options.map((opt) => {
+                          const isSelected = opt.value === spellAbilityKey;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                onUpdateChar({ spellcastingAbility: opt.value });
+                                setSpellAbilityOpen(false);
+                              }}
+                              className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600/25 border border-purple-400/50 text-purple-200 shadow-sm'
+                                  : 'hover:bg-slate-800/80 border border-transparent text-slate-300'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold truncate">{opt.title}</div>
+                                <div className="text-[10px] text-slate-400 truncate">{opt.sub}</div>
+                              </div>
+                              {isSelected && <Check className="w-4 h-4 text-purple-300 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center">
@@ -4220,6 +4370,361 @@ function LoreChronicleTab({
 // ============================================================================
 // ВКЛАДКА 3: ТАКТИЧЕСКИЙ БОЕВОЙ СТОЛ (VTT) В РЕАЛЬНОМ ВРЕМЕНИ
 // ============================================================================
+const WEATHER_PRESETS = [
+  { id: 'none', label: 'Ясно' },
+  { id: 'rain', label: 'Дождь' },
+  { id: 'storm', label: 'Гроза' },
+  { id: 'snow', label: 'Снег' },
+  { id: 'fog', label: 'Туман' },
+  { id: 'embers', label: 'Пепел и искры' },
+  { id: 'night', label: 'Ночь / Сумерки' }
+];
+
+const WEATHER_VERTEX_SHADER = `
+  attribute vec2 a_position;
+  void main() {
+    gl_Position = vec4(a_position, 0.0, 1.0);
+  }
+`;
+
+const WEATHER_FRAGMENT_SHADER = `
+  precision mediump float;
+  uniform vec2 u_resolution;
+  uniform float u_time;
+  uniform int u_mode;
+  uniform float u_intensity;
+  uniform vec2 u_pan;
+  uniform float u_zoom;
+
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = rot * p * 2.02;
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  float rainLayer(vec2 uv, float scale, float speed, float angle, float density) {
+    float s = sin(angle);
+    float c = cos(angle);
+    vec2 ruv = mat2(c, -s, s, c) * uv;
+    ruv.x *= scale;
+    ruv.y *= scale * 0.24;
+    ruv.y -= u_time * speed;
+
+    vec2 id = floor(ruv);
+    vec2 f = fract(ruv);
+    float rnd = hash12(id);
+    if (rnd > density) return 0.0;
+
+    float offset = hash12(id + 17.3) * 0.64 + 0.18;
+    float dropLen = 0.28 + 0.34 * hash12(id + 53.7);
+    float dropStart = hash12(id + 29.4) * (0.95 - dropLen);
+    float t = clamp((f.y - dropStart) / dropLen, 0.0, 1.0);
+    float inSpan = step(dropStart, f.y) * step(f.y, dropStart + dropLen);
+
+    // Каплевидный профиль: тонкий хвост сверху и округлая головка капли снизу
+    float headbulb = smoothstep(0.0, 0.85, t) * (1.0 - smoothstep(0.85, 1.0, t) * 0.45);
+    float radius = mix(0.012, 0.068, headbulb);
+    float dx = abs(f.x - offset);
+    float body = smoothstep(radius, radius * 0.18, dx) * inSpan;
+    float alphaProfile = mix(0.15, 1.0, pow(t, 1.4));
+
+    return body * alphaProfile * (0.45 + 0.55 * hash12(id + 41.1));
+  }
+
+  float rainSplashLayer(vec2 uv, float scale, float speed, float density) {
+    vec2 suv = uv * scale;
+    vec2 id = floor(suv);
+    vec2 f = fract(suv) - 0.5;
+    float rnd = hash12(id + 11.7);
+    if (rnd > density) return 0.0;
+
+    float cycle = fract(u_time * speed + rnd * 13.7);
+    vec2 jitter = (hash22(id + 3.9) - 0.5) * 0.55;
+    vec2 delta = (f - jitter) * vec2(1.0, 1.65); // лёгкая перспектива кругов на земле
+    float d = length(delta);
+
+    float maxR = 0.16 + 0.14 * hash12(id + 71.2);
+    float ringR = cycle * maxR;
+    float ring = smoothstep(0.028, 0.0, abs(d - ringR));
+    float core = smoothstep(0.05, 0.0, d) * (1.0 - smoothstep(0.0, 0.22, cycle));
+    float fade = (1.0 - cycle) * smoothstep(0.0, 0.08, cycle);
+
+    return (ring * 0.8 + core) * fade;
+  }
+
+  float snowLayer(vec2 uv, float scale, float speed, float sway, float density) {
+    vec2 suv = uv * scale;
+    suv.y += u_time * speed;
+    vec2 id = floor(suv);
+    vec2 f = fract(suv) - 0.5;
+    float rnd = hash12(id);
+    if (rnd > density) return 0.0;
+
+    vec2 jitter = (hash22(id) - 0.5) * 0.55;
+    jitter.x += sin(u_time * (1.2 + rnd) + rnd * 6.28) * sway;
+    float d = length(f - jitter);
+    float radius = 0.08 + 0.08 * hash12(id + 9.2);
+    return smoothstep(radius, radius * 0.2, d) * (0.5 + 0.5 * rnd);
+  }
+
+  float emberLayer(vec2 uv, float scale, float speed, float density) {
+    vec2 euv = uv * scale;
+    euv.y -= u_time * speed;
+    vec2 id = floor(euv);
+    vec2 f = fract(euv) - 0.5;
+    float rnd = hash12(id);
+    if (rnd > density) return 0.0;
+
+    vec2 jitter = (hash22(id) - 0.5) * 0.5;
+    jitter.x += sin(u_time * (2.0 + rnd * 2.0) + rnd * 12.0) * 0.22;
+    float d = length(f - jitter);
+    float flicker = 0.55 + 0.45 * sin(u_time * (5.0 + rnd * 6.0) + rnd * 20.0);
+    return smoothstep(0.11, 0.01, d) * flicker;
+  }
+
+  void main() {
+    vec2 frag = gl_FragCoord.xy;
+    vec2 uv = vec2(frag.x, u_resolution.y - frag.y) / u_resolution.y;
+    vec2 parallax = (u_pan / max(u_resolution.y, 1.0)) * 0.25;
+    float inten = clamp(u_intensity, 0.05, 1.0);
+
+    vec3 col = vec3(0.0);
+    float alpha = 0.0;
+
+    // 1 = rain, 2 = storm
+    if (u_mode == 1 || u_mode == 2) {
+      float isStorm = u_mode == 2 ? 1.0 : 0.0;
+      float dens = mix(0.24, 0.66, inten) + isStorm * 0.14;
+      float angle = 0.14 + isStorm * 0.09;
+
+      // 3 слоя глубины: дальний мелкий, средний и ближний крупный
+      float rFar = rainLayer(uv + parallax * 0.25 + vec2(7.3, 4.1), 54.0, 11.5 + isStorm * 3.5, angle, dens * 0.9);
+      float rMid = rainLayer(uv + parallax * 0.55, 34.0, 15.5 + isStorm * 4.5, angle * 1.08, dens);
+      float rNear = rainLayer(uv + parallax * 0.95 + vec2(3.1, 1.7), 20.0, 20.0 + isStorm * 5.5, angle * 1.15, dens * 0.65);
+      float rain = clamp(rFar * 0.45 + rMid * 0.85 + rNear, 0.0, 1.0);
+
+      // Всплески и расходящиеся круги от капель на поверхности карты
+      float sp1 = rainSplashLayer(uv + parallax * 0.9, 13.0, 1.45 + isStorm * 0.35, dens * 0.75);
+      float sp2 = rainSplashLayer(uv + parallax * 0.9 + vec2(5.7, 2.3), 19.0, 1.85 + isStorm * 0.4, dens * 0.65);
+      float splashes = clamp(sp1 + sp2 * 0.75, 0.0, 1.0);
+
+      vec3 tint = mix(vec3(0.05, 0.09, 0.16), vec3(0.03, 0.05, 0.10), isStorm);
+      float baseDim = (0.14 + 0.18 * inten) + isStorm * 0.14;
+      vec3 dropColor = vec3(0.66, 0.80, 0.95);
+
+      col = tint + dropColor * (rain * (0.52 + 0.35 * inten) + splashes * (0.42 + 0.28 * inten));
+      alpha = clamp(baseDim + rain * 0.58 + splashes * 0.38, 0.0, 0.9);
+
+      if (isStorm > 0.5) {
+        float tBlock = floor(u_time * 0.42);
+        float trigger = step(0.76, hash12(vec2(tBlock, 7.13)));
+        float phase = fract(u_time * 0.42);
+        float bolt1 = exp(-pow((phase - 0.12) * 28.0, 2.0));
+        float bolt2 = exp(-pow((phase - 0.24) * 36.0, 2.0)) * 0.75;
+        float flash = trigger * (bolt1 + bolt2) * (0.5 + 0.5 * inten);
+        col += vec3(0.78, 0.86, 1.0) * flash * 0.85;
+        alpha = clamp(alpha + flash * 0.32, 0.0, 0.9);
+      }
+    }
+    // 3 = snow
+    else if (u_mode == 3) {
+      float dens = mix(0.22, 0.68, inten);
+      float s1 = snowLayer(uv + parallax * 0.35, 11.0, 0.9, 0.18, dens * 0.75);
+      float s2 = snowLayer(uv + parallax * 0.7 + vec2(4.2, 2.9), 20.0, 1.45, 0.22, dens);
+      float s3 = snowLayer(uv + parallax * 1.1 + vec2(8.5, 5.1), 33.0, 2.1, 0.15, dens * 0.9);
+      float snow = clamp(s1 + s2 * 0.85 + s3 * 0.65, 0.0, 1.0);
+
+      col = mix(vec3(0.10, 0.16, 0.26), vec3(0.92, 0.96, 1.0), snow);
+      alpha = clamp(0.10 * inten + snow * 0.82, 0.0, 0.88);
+    }
+    // 4 = fog
+    else if (u_mode == 4) {
+      vec2 fuv = (uv - parallax * 0.65) * 2.4;
+      float n1 = fbm(fuv + vec2(u_time * 0.045, -u_time * 0.025));
+      float n2 = fbm(fuv * 1.8 - vec2(u_time * 0.03, u_time * 0.04) + n1 * 0.65);
+      float mist = smoothstep(0.28, 0.85, mix(n1, n2, 0.55));
+      float fogAlpha = mist * (0.28 + 0.48 * inten);
+
+      col = mix(vec3(0.45, 0.52, 0.58), vec3(0.74, 0.80, 0.84), n2);
+      alpha = clamp(fogAlpha, 0.0, 0.78);
+    }
+    // 5 = embers
+    else if (u_mode == 5) {
+      float dens = mix(0.20, 0.62, inten);
+      float e1 = emberLayer(uv + parallax * 0.5, 12.0, 1.35, dens * 0.8);
+      float e2 = emberLayer(uv + parallax * 0.9 + vec2(5.4, 2.1), 22.0, 2.15, dens);
+      float embers = clamp(e1 + e2 * 0.85, 0.0, 1.0);
+
+      float smoke = fbm((uv - parallax * 0.4) * 3.0 - vec2(0.0, u_time * 0.12));
+      vec3 glow = mix(vec3(1.0, 0.28, 0.04), vec3(1.0, 0.78, 0.22), e1);
+      vec3 baseSmoke = vec3(0.14, 0.05, 0.02) * smoke;
+
+      col = baseSmoke + glow * embers * 1.35;
+      alpha = clamp((0.14 + 0.16 * smoke) * inten + embers * 0.85, 0.0, 0.9);
+    }
+    // 6 = night
+    else if (u_mode == 6) {
+      vec2 centered = (gl_FragCoord.xy / u_resolution) - 0.5;
+      float vig = smoothstep(0.25, 0.85, length(centered));
+      float shimmer = fbm(uv * 3.5 + vec2(u_time * 0.02, 0.0)) * 0.08;
+      col = vec3(0.02, 0.05, 0.14) + vec3(0.03, 0.06, 0.14) * shimmer;
+      alpha = clamp((0.32 + 0.34 * inten) + vig * 0.18 * inten, 0.0, 0.82);
+    }
+
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+function VttWeatherGpuOverlay({ mode, intensity = 0.65, pan, zoom }) {
+  const canvasRef = useRef(null);
+  const stateRef = useRef({ mode, intensity, pan, zoom });
+
+  useEffect(() => {
+    stateRef.current = { mode, intensity, pan, zoom };
+  }, [mode, intensity, pan, zoom]);
+
+  useEffect(() => {
+    if (!mode || mode === 'none') return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext('webgl', {
+      alpha: true,
+      premultipliedAlpha: false,
+      antialias: false
+    });
+    if (!gl) return;
+
+    const compileShader = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        gl.deleteShader(sh);
+        return null;
+      }
+      return sh;
+    };
+
+    const vs = compileShader(gl.VERTEX_SHADER, WEATHER_VERTEX_SHADER);
+    const fs = compileShader(gl.FRAGMENT_SHADER, WEATHER_FRAGMENT_SHADER);
+    if (!vs || !fs) return;
+
+    const program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+
+    const posBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+
+    const posLoc = gl.getAttribLocation(program, 'a_position');
+    const resLoc = gl.getUniformLocation(program, 'u_resolution');
+    const timeLoc = gl.getUniformLocation(program, 'u_time');
+    const modeLoc = gl.getUniformLocation(program, 'u_mode');
+    const intenLoc = gl.getUniformLocation(program, 'u_intensity');
+    const panLoc = gl.getUniformLocation(program, 'u_pan');
+    const zoomLoc = gl.getUniformLocation(program, 'u_zoom');
+
+    const modeMap = {
+      none: 0,
+      rain: 1,
+      storm: 2,
+      snow: 3,
+      fog: 4,
+      embers: 5,
+      night: 6
+    };
+
+    let rafId = 0;
+    const startTs = performance.now();
+
+    const render = (now) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const displayW = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+      const displayH = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+      if (canvas.width !== displayW || canvas.height !== displayH) {
+        canvas.width = displayW;
+        canvas.height = displayH;
+      }
+
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.useProgram(program);
+      gl.enableVertexAttribArray(posLoc);
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+      const cur = stateRef.current;
+      gl.uniform2f(resLoc, canvas.width, canvas.height);
+      gl.uniform1f(timeLoc, (now - startTs) * 0.001);
+      gl.uniform1i(modeLoc, modeMap[cur.mode] || 0);
+      gl.uniform1f(intenLoc, cur.intensity ?? 0.65);
+      gl.uniform2f(panLoc, cur.pan?.x || 0, cur.pan?.y || 0);
+      gl.uniform1f(zoomLoc, cur.zoom || 1);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      gl.deleteBuffer(posBuffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    };
+  }, [mode]);
+
+  if (!mode || mode === 'none') return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 w-full h-full pointer-events-none z-10"
+    />
+  );
+}
+
 function VttBattleTab({
   user,
   profile,
@@ -4246,6 +4751,409 @@ function VttBattleTab({
   const [tool, setTool] = useState('move');
   const [drawColor, setDrawColor] = useState('#f97316');
   const [snapToGrid, setSnapToGrid] = useState(true);
+  const [localWeatherEnabled, setLocalWeatherEnabled] = useState(true);
+  const [weatherSoundEnabled, setWeatherSoundEnabled] = useState(false);
+
+  const weatherAudioRef = useRef({
+    ctx: null,
+    masterGain: null,
+    noiseBuffer: null,
+    activeMode: 'none',
+    nodes: [],
+    timers: []
+  });
+
+  const stopWeatherAudioNodes = () => {
+    const wa = weatherAudioRef.current;
+    wa.timers.forEach((id) => {
+      clearInterval(id);
+      clearTimeout(id);
+    });
+    wa.timers = [];
+    wa.nodes.forEach((node) => {
+      try {
+        if (typeof node.stop === 'function') node.stop();
+        if (typeof node.disconnect === 'function') node.disconnect();
+      } catch {}
+    });
+    wa.nodes = [];
+    wa.activeMode = 'none';
+  };
+
+  const ensureWeatherAudioContext = () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    const wa = weatherAudioRef.current;
+    if (!wa.ctx) {
+      const ctx = new AudioCtx();
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(ctx.destination);
+
+      const sampleRate = ctx.sampleRate;
+      const length = sampleRate * 3;
+      const noiseBuffer = ctx.createBuffer(1, length, sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+        b6 = white * 0.115926;
+      }
+
+      wa.ctx = ctx;
+      wa.masterGain = masterGain;
+      wa.noiseBuffer = noiseBuffer;
+    }
+    if (wa.ctx.state === 'suspended') {
+      wa.ctx.resume().catch(() => {});
+    }
+    return wa;
+  };
+
+  useEffect(() => {
+    const mode = roomData?.weatherType || 'none';
+    const intensity = Math.max(0.1, Math.min(1, roomData?.weatherIntensity ?? 0.65));
+    const shouldPlay =
+      Boolean(roomCode && roomData) &&
+      localWeatherEnabled &&
+      weatherSoundEnabled &&
+      mode !== 'none';
+
+    if (!shouldPlay) {
+      const wa = weatherAudioRef.current;
+      if (wa.ctx && wa.masterGain) {
+        try {
+          wa.masterGain.gain.setTargetAtTime(0.0001, wa.ctx.currentTime, 0.08);
+        } catch {}
+      }
+      stopWeatherAudioNodes();
+      return;
+    }
+
+    const wa = ensureWeatherAudioContext();
+    if (!wa || !wa.ctx || !wa.masterGain) return;
+    const { ctx, masterGain, noiseBuffer } = wa;
+
+    if (wa.activeMode !== mode) {
+      stopWeatherAudioNodes();
+      wa.activeMode = mode;
+
+      if (mode === 'rain' || mode === 'storm') {
+        const isStorm = mode === 'storm';
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = isStorm ? 550 : 750;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = isStorm ? 4600 : 3400;
+
+        const rainGain = ctx.createGain();
+        rainGain.gain.value = isStorm ? 0.42 : 0.28;
+
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(rainGain);
+        rainGain.connect(masterGain);
+        src.start();
+        wa.nodes.push(src, hp, lp, rainGain);
+
+        if (isStorm) {
+          const triggerThunder = () => {
+            if (!wa.ctx || wa.activeMode !== 'storm') return;
+            const now = wa.ctx.currentTime;
+            const thunderSrc = wa.ctx.createBufferSource();
+            thunderSrc.buffer = noiseBuffer;
+            thunderSrc.loop = true;
+
+            const lowFilter = wa.ctx.createBiquadFilter();
+            lowFilter.type = 'lowpass';
+            lowFilter.frequency.setValueAtTime(160, now);
+            lowFilter.frequency.exponentialRampToValueAtTime(52, now + 2.8);
+
+            const tGain = wa.ctx.createGain();
+            tGain.gain.setValueAtTime(0.0001, now);
+            tGain.gain.linearRampToValueAtTime(0.65, now + 0.25);
+            tGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+
+            thunderSrc.connect(lowFilter);
+            lowFilter.connect(tGain);
+            tGain.connect(masterGain);
+            thunderSrc.start(now);
+            thunderSrc.stop(now + 3.3);
+          };
+
+          triggerThunder();
+          const intervalId = setInterval(triggerThunder, 8500);
+          wa.timers.push(intervalId);
+        }
+      } else if (mode === 'snow') {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 420;
+        bp.Q.value = 2.4;
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.16;
+
+        const lfoDepth = ctx.createGain();
+        lfoDepth.gain.value = 180;
+
+        const windGain = ctx.createGain();
+        windGain.gain.value = 0.24;
+
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(bp.frequency);
+        src.connect(bp);
+        bp.connect(windGain);
+        windGain.connect(masterGain);
+
+        src.start();
+        lfo.start();
+        wa.nodes.push(src, bp, lfo, lfoDepth, windGain);
+      } else if (mode === 'fog') {
+        // Таинственный влажный ветер в низине + редкое далёкое эхо
+        const mistWind = ctx.createBufferSource();
+        mistWind.buffer = noiseBuffer;
+        mistWind.loop = true;
+
+        const bp1 = ctx.createBiquadFilter();
+        bp1.type = 'bandpass';
+        bp1.frequency.value = 260;
+        bp1.Q.value = 3.2;
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.09;
+
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.value = 85;
+
+        const fogGain = ctx.createGain();
+        fogGain.gain.value = 0.34;
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(bp1.frequency);
+        mistWind.connect(bp1);
+        bp1.connect(fogGain);
+        fogGain.connect(masterGain);
+
+        mistWind.start();
+        lfo.start();
+        wa.nodes.push(mistWind, bp1, lfo, lfoGain, fogGain);
+
+        const echoTimer = setInterval(() => {
+          if (!wa.ctx || wa.activeMode !== 'fog') return;
+          const now = wa.ctx.currentTime;
+          const baseFreq = 310 + Math.random() * 140;
+          const call = wa.ctx.createOscillator();
+          call.type = 'sine';
+          call.frequency.setValueAtTime(baseFreq, now);
+          call.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, now + 0.9);
+
+          const callFilter = wa.ctx.createBiquadFilter();
+          callFilter.type = 'lowpass';
+          callFilter.frequency.value = 520;
+
+          const cGain = wa.ctx.createGain();
+          cGain.gain.setValueAtTime(0.0001, now);
+          cGain.gain.linearRampToValueAtTime(0.022, now + 0.25);
+          cGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+
+          call.connect(callFilter);
+          callFilter.connect(cGain);
+          cGain.connect(masterGain);
+          call.start(now);
+          call.stop(now + 1.2);
+        }, 5200);
+        wa.timers.push(echoTimer);
+      } else if (mode === 'embers') {
+        // Глубокое гудение раскалённой лавы и горящего костра + живой треск поленьев и пузырей магмы
+        const lavaRumble = ctx.createBufferSource();
+        lavaRumble.buffer = noiseBuffer;
+        lavaRumble.loop = true;
+
+        const rumbleLp = ctx.createBiquadFilter();
+        rumbleLp.type = 'lowpass';
+        rumbleLp.frequency.value = 135;
+
+        const rumbleLfo = ctx.createOscillator();
+        rumbleLfo.type = 'sine';
+        rumbleLfo.frequency.value = 0.24;
+
+        const rumbleLfoGain = ctx.createGain();
+        rumbleLfoGain.gain.value = 38;
+
+        const rumbleGain = ctx.createGain();
+        rumbleGain.gain.value = 0.48;
+
+        rumbleLfo.connect(rumbleLfoGain);
+        rumbleLfoGain.connect(rumbleLp.frequency);
+        lavaRumble.connect(rumbleLp);
+        rumbleLp.connect(rumbleGain);
+        rumbleGain.connect(masterGain);
+
+        lavaRumble.start();
+        rumbleLfo.start();
+
+        // Ровное дыхание пламени костра
+        const flameRoar = ctx.createBufferSource();
+        flameRoar.buffer = noiseBuffer;
+        flameRoar.loop = true;
+
+        const flameBp = ctx.createBiquadFilter();
+        flameBp.type = 'bandpass';
+        flameBp.frequency.value = 310;
+        flameBp.Q.value = 0.9;
+
+        const flameGain = ctx.createGain();
+        flameGain.gain.value = 0.22;
+
+        flameRoar.connect(flameBp);
+        flameBp.connect(flameGain);
+        flameGain.connect(masterGain);
+        flameRoar.start();
+
+        wa.nodes.push(
+          lavaRumble,
+          rumbleLp,
+          rumbleLfo,
+          rumbleLfoGain,
+          rumbleGain,
+          flameRoar,
+          flameBp,
+          flameGain
+        );
+
+        const fireAndLavaTimer = setInterval(() => {
+          if (!wa.ctx || wa.activeMode !== 'embers') return;
+          const now = wa.ctx.currentTime;
+
+          // Треск горящей древесины и искр костра
+          if (Math.random() > 0.25) {
+            const pops = Math.random() > 0.65 ? 2 : 1;
+            for (let i = 0; i < pops; i++) {
+              const t0 = now + i * (0.04 + Math.random() * 0.08);
+              const dur = 0.014 + Math.random() * 0.02;
+
+              const popBuf = wa.ctx.createBuffer(1, Math.ceil(wa.ctx.sampleRate * dur), wa.ctx.sampleRate);
+              const ch = popBuf.getChannelData(0);
+              for (let s = 0; s < ch.length; s++) {
+                const env = Math.pow(1 - s / ch.length, 2.3);
+                ch[s] = (Math.random() * 2 - 1) * env;
+              }
+
+              const popSrc = wa.ctx.createBufferSource();
+              popSrc.buffer = popBuf;
+
+              const woodBp = wa.ctx.createBiquadFilter();
+              woodBp.type = 'bandpass';
+              woodBp.frequency.setValueAtTime(900 + Math.random() * 1400, t0);
+              woodBp.Q.value = 1.7;
+
+              const popGain = wa.ctx.createGain();
+              popGain.gain.setValueAtTime(0.14 + Math.random() * 0.16, t0);
+
+              popSrc.connect(woodBp);
+              woodBp.connect(popGain);
+              popGain.connect(masterGain);
+              popSrc.start(t0);
+            }
+          }
+
+          // Глухой всплеск пузыря лавы
+          if (Math.random() < 0.22) {
+            const bubbleOsc = wa.ctx.createOscillator();
+            bubbleOsc.type = 'sine';
+            const fStart = 58 + Math.random() * 35;
+            bubbleOsc.frequency.setValueAtTime(fStart, now);
+            bubbleOsc.frequency.exponentialRampToValueAtTime(fStart * 1.9, now + 0.16);
+            bubbleOsc.frequency.exponentialRampToValueAtTime(42, now + 0.34);
+
+            const bGain = wa.ctx.createGain();
+            bGain.gain.setValueAtTime(0.0001, now);
+            bGain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+            bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+            bubbleOsc.connect(bGain);
+            bGain.connect(masterGain);
+            bubbleOsc.start(now);
+            bubbleOsc.stop(now + 0.38);
+          }
+        }, 320);
+        wa.timers.push(fireAndLavaTimer);
+      } else if (mode === 'night') {
+        const breezeSrc = ctx.createBufferSource();
+        breezeSrc.buffer = noiseBuffer;
+        breezeSrc.loop = true;
+
+        const nightLp = ctx.createBiquadFilter();
+        nightLp.type = 'lowpass';
+        nightLp.frequency.value = 320;
+
+        const nightGain = ctx.createGain();
+        nightGain.gain.value = 0.14;
+
+        breezeSrc.connect(nightLp);
+        nightLp.connect(nightGain);
+        nightGain.connect(masterGain);
+        breezeSrc.start();
+        wa.nodes.push(breezeSrc, nightLp, nightGain);
+
+        const cricketTimer = setInterval(() => {
+          if (!wa.ctx || wa.activeMode !== 'night') return;
+          const now = wa.ctx.currentTime;
+          for (let i = 0; i < 3; i++) {
+            const startAt = now + i * 0.09;
+            const chirp = wa.ctx.createOscillator();
+            chirp.type = 'sine';
+            chirp.frequency.setValueAtTime(4100, startAt);
+
+            const cGain = wa.ctx.createGain();
+            cGain.gain.setValueAtTime(0.0001, startAt);
+            cGain.gain.linearRampToValueAtTime(0.025, startAt + 0.015);
+            cGain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.065);
+
+            chirp.connect(cGain);
+            cGain.connect(masterGain);
+            chirp.start(startAt);
+            chirp.stop(startAt + 0.07);
+          }
+        }, 3400);
+        wa.timers.push(cricketTimer);
+      }
+    }
+
+    try {
+      masterGain.gain.setTargetAtTime(0.18 + intensity * 0.55, ctx.currentTime, 0.12);
+    } catch {}
+  }, [roomCode, Boolean(roomData), roomData?.weatherType, roomData?.weatherIntensity, localWeatherEnabled, weatherSoundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      stopWeatherAudioNodes();
+      if (weatherAudioRef.current.ctx) {
+        weatherAudioRef.current.ctx.close().catch(() => {});
+        weatherAudioRef.current.ctx = null;
+      }
+    };
+  }, []);
 
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
@@ -4294,7 +5202,24 @@ function VttBattleTab({
   const [mapUrlInput, setMapUrlInput] = useState('');
   const [newMapTitle, setNewMapTitle] = useState('');
   const [selectedBestiaryId, setSelectedBestiaryId] = useState('');
+  const [bestiaryDropdownOpen, setBestiaryDropdownOpen] = useState(false);
+  const bestiaryDropdownRef = useRef(null);
   const viewportRef = useRef(null);
+
+  useEffect(() => {
+    if (!bestiaryDropdownOpen) return;
+    const handleOutside = (e) => {
+      if (bestiaryDropdownRef.current && !bestiaryDropdownRef.current.contains(e.target)) {
+        setBestiaryDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [bestiaryDropdownOpen]);
 
   const persistActiveRoom = async (code) => {
     if (!user) return;
@@ -4367,6 +5292,8 @@ function VttBattleTab({
       gridOffsetY: 0,
       gridColor: '#f59e0b',
       gridOpacity: 0.35,
+      weatherType: 'none',
+      weatherIntensity: 0.65,
       activeTurnIndex: 0,
       round: 1,
       drawings: [],
@@ -5465,66 +6392,6 @@ function VttBattleTab({
 
   return (
     <div className="space-y-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-xl">
-            <span className="text-[11px] text-slate-400">Лобби:</span>
-            <span className="font-mono font-extrabold text-sm text-amber-400 tracking-wider">
-              {roomCode}
-            </span>
-            <button
-              onClick={() => {
-                navigator.clipboard?.writeText(roomCode);
-                showToast('Код лобби скопирован в буфер!');
-              }}
-              className="text-slate-400 hover:text-white ml-1"
-              title="Скопировать код"
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <span
-            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border ${
-              isRoomDM
-                ? 'bg-purple-950/70 border-purple-500/40 text-purple-300'
-                : 'bg-sky-950/70 border-sky-500/40 text-sky-300'
-            }`}
-          >
-            {isRoomDM ? 'Ведущий (Мастер)' : 'Участник (Игрок)'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {isRoomDM ? (
-            <>
-              <button
-                onClick={handleStepOutToMenu}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold"
-                title="Свернуть стол (лобби останется активным)"
-              >
-                В меню лобби
-              </button>
-              <button
-                onClick={handleCloseRoom}
-                className="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 text-xs font-semibold"
-                title="Удалить лобби для всех участников"
-              >
-                Закрыть лобби для всех
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={handleLeaveLobbyPermanently}
-              className="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-1.5"
-              title="Покинуть постоянное лобби и убрать своего персонажа"
-            >
-              <LogOut className="w-3.5 h-3.5" /> Выйти из комнаты
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen space-y-4">
         <div className="relative">
           <div
@@ -5690,6 +6557,15 @@ function VttBattleTab({
               )}
             </div>
 
+            {localWeatherEnabled && (
+              <VttWeatherGpuOverlay
+                mode={roomData.weatherType || 'none'}
+                intensity={roomData.weatherIntensity ?? 0.65}
+                pan={pan}
+                zoom={zoom}
+              />
+            )}
+
             {activeRulerStart && activeRulerEnd && (
               <div className="absolute top-3 left-3 bg-slate-900/95 border border-amber-500/50 px-3 py-1.5 rounded-xl text-xs font-mono text-amber-300 shadow-lg pointer-events-none">
                 {liveRuler?.ownerId && liveRuler.ownerId !== user?.uid && (
@@ -5791,6 +6667,60 @@ function VttBattleTab({
               >
                 <Grid className="w-3.5 h-3.5" /> Сетка: {snapToGrid ? 'Вкл' : 'Выкл'}
               </button>
+
+              {(roomData.weatherType && roomData.weatherType !== 'none') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setLocalWeatherEnabled((prev) => !prev)}
+                    title={
+                      localWeatherEnabled
+                        ? 'Скрыть GPU-эффект погоды у себя'
+                        : 'Показать GPU-эффект погоды'
+                    }
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                      localWeatherEnabled
+                        ? 'bg-sky-950/70 border-sky-500/40 text-sky-300'
+                        : 'bg-slate-950/90 border-slate-800 text-slate-500'
+                    }`}
+                  >
+                    <CloudRain className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">
+                      {localWeatherEnabled ? 'Эффекты: Вкл' : 'Эффекты: Выкл'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !weatherSoundEnabled;
+                      setWeatherSoundEnabled(next);
+                      if (next) {
+                        ensureWeatherAudioContext();
+                      }
+                    }}
+                    title={
+                      weatherSoundEnabled
+                        ? 'Выключить звук погоды'
+                        : 'Включить звук погоды'
+                    }
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                      weatherSoundEnabled
+                        ? 'bg-amber-950/70 border-amber-500/40 text-amber-300'
+                        : 'bg-slate-950/90 border-slate-800 text-slate-500'
+                    }`}
+                  >
+                    {weatherSoundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5" />
+                    )}
+                    <span className="hidden md:inline">
+                      {weatherSoundEnabled ? 'Звук: Вкл' : 'Звук: Выкл'}
+                    </span>
+                  </button>
+                </>
+              )}
             </div>
 
             <div
@@ -5846,11 +6776,40 @@ function VttBattleTab({
             className="lg:absolute lg:top-3 lg:right-3 lg:bottom-3 lg:w-[348px] z-20 px-3 sm:px-6 lg:px-0 mt-4 lg:mt-0 space-y-3 lg:overflow-y-auto lg:pr-1 pointer-events-auto"
           >
             <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 space-y-2 shadow-2xl">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                   <Users className="w-4 h-4" /> Игроки в лобби ({membersList.length})
                 </h3>
-                <span className="text-[10px] text-slate-500">Постоянная сессия</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(roomCode);
+                      showToast(`Код лобби ${roomCode} скопирован!`);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-slate-950/90 hover:bg-slate-800 border border-slate-800 font-mono text-[10px] font-bold text-amber-300 flex items-center gap-1 transition-colors"
+                    title={`Скопировать код комнаты: ${roomCode}`}
+                  >
+                    <span>{roomCode}</span>
+                    <Copy className="w-3 h-3 text-slate-400" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStepOutToMenu}
+                    className="p-1.5 rounded-lg bg-slate-950/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-300 transition-colors"
+                    title="Сменить комнату"
+                  >
+                    <DoorOpen className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={isRoomDM ? handleCloseRoom : handleLeaveLobbyPermanently}
+                    className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 transition-colors"
+                    title={isRoomDM ? 'Закрыть лобби для всех' : 'Выйти из комнаты'}
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               {membersList.length === 0 ? (
                 <p className="text-xs text-slate-500 italic">Игроки ещё не подключились</p>
@@ -6016,29 +6975,147 @@ function VttBattleTab({
                   <Skull className="w-4 h-4" /> Добавить Существо / Врага
                 </h3>
 
-                {bestiaryEntries.length > 0 && (
-                  <select
-                    value={selectedBestiaryId}
-                    onChange={(e) => handleSelectFromBestiary(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-amber-300"
-                  >
-                    <option value="">-- Выбрать из Бестиария кампании --</option>
-                    {bestiaryEntries.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} (КД {m.ac}, ХП {m.hp})
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <div ref={bestiaryDropdownRef} className="relative">
+                  {(() => {
+                    const selectedMonster = bestiaryEntries.find((m) => m.id === selectedBestiaryId);
+                    const hasEntries = bestiaryEntries.length > 0;
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => hasEntries && setBestiaryDropdownOpen((prev) => !prev)}
+                          disabled={!hasEntries}
+                          className={`w-full px-3 py-2 rounded-xl bg-slate-950/90 border text-left flex items-center justify-between gap-2 transition-all ${
+                            hasEntries
+                              ? 'hover:bg-slate-900 border-slate-800 hover:border-amber-500/50 cursor-pointer'
+                              : 'border-slate-800/60 opacity-60 cursor-not-allowed'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-6 h-6 rounded-lg bg-slate-900 border border-slate-700/80 overflow-hidden flex items-center justify-center shrink-0">
+                              {selectedMonster?.avatar ? (
+                                <img
+                                  src={selectedMonster.avatar}
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-amber-300 truncate">
+                                {selectedMonster
+                                  ? selectedMonster.name
+                                  : hasEntries
+                                  ? 'Выбрать из Бестиария кампании'
+                                  : 'Бестиарий кампании пуст'}
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate">
+                                {selectedMonster
+                                  ? `КД ${selectedMonster.ac ?? 12} • ХП ${selectedMonster.hp ?? 10}${
+                                      selectedMonster.cr ? ` • ПО ${selectedMonster.cr}` : ''
+                                    }`
+                                  : hasEntries
+                                  ? `Доступно шаблонов: ${bestiaryEntries.length}`
+                                  : 'Добавьте существ во вкладке «Бестиарий»'}
+                              </div>
+                            </div>
+                          </div>
+                          {hasEntries && (
+                            <svg
+                              className={`w-4 h-4 text-amber-400 shrink-0 transition-transform duration-200 ${
+                                bestiaryDropdownOpen ? 'rotate-180' : ''
+                              }`}
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="6 9 12 15 18 9" />
+                            </svg>
+                          )}
+                        </button>
+
+                        {bestiaryDropdownOpen && hasEntries && (
+                          <div className="absolute left-0 right-0 mt-1.5 max-h-56 overflow-y-auto bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 rounded-2xl p-1.5 shadow-2xl z-30 space-y-1">
+                            {selectedBestiaryId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleSelectFromBestiary('');
+                                  setBestiaryDropdownOpen(false);
+                                }}
+                                className="w-full px-2.5 py-1.5 rounded-xl text-left text-[11px] font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 transition-colors"
+                              >
+                                Сбросить выбор шаблона
+                              </button>
+                            )}
+                            {bestiaryEntries.map((m) => {
+                              const isSelected = m.id === selectedBestiaryId;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => {
+                                    handleSelectFromBestiary(m.id);
+                                    setBestiaryDropdownOpen(false);
+                                  }}
+                                  className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition-all ${
+                                    isSelected
+                                      ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200 shadow-sm'
+                                      : 'hover:bg-slate-800/85 border border-transparent text-slate-200'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div className="w-7 h-7 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                                      {m.avatar ? (
+                                        <img
+                                          src={m.avatar}
+                                          alt=""
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        <Skull className="w-3.5 h-3.5 text-rose-400/80" />
+                                      )}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold truncate">{m.name}</div>
+                                      <div className="text-[10px] text-slate-400 truncate">
+                                        КД <span className="text-sky-300 font-mono">{m.ac ?? 12}</span> • ХП{' '}
+                                        <span className="text-rose-300 font-mono">{m.hp ?? 10}</span>
+                                        {m.cr ? ` • ПО ${m.cr}` : ''}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {isSelected && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-slate-950/90 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                  <label
+                    className="relative group w-9 h-9 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-700 hover:border-amber-500/60 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    title="Нажмите, чтобы загрузить свою картинку для токена врага"
+                  >
                     {enemyForm.avatar ? (
                       <img src={enemyForm.avatar} alt="" className="w-full h-full object-cover" />
                     ) : (
-                      <Skull className="w-4 h-4 text-rose-400/70" />
+                      <Skull className="w-4 h-4 text-rose-400/70 group-hover:text-amber-300 transition-colors" />
                     )}
-                  </div>
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <Upload className="w-3.5 h-3.5 text-amber-300" />
+                    </div>
+                    <input type="file" accept="image/*" onChange={handleEnemyAvatarUpload} className="hidden" />
+                  </label>
                   <input
                     type="text"
                     required
@@ -6047,13 +7124,6 @@ function VttBattleTab({
                     onChange={(e) => setEnemyForm({ ...enemyForm, name: e.target.value })}
                     className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs"
                   />
-                  <label
-                    className="p-2 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-800 text-amber-300 cursor-pointer"
-                    title="Загрузить портрет токена"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <input type="file" accept="image/*" onChange={handleEnemyAvatarUpload} className="hidden" />
-                  </label>
                 </div>
 
                 <div className="grid grid-cols-4 gap-2 text-[11px]">
@@ -6352,6 +7422,61 @@ function VttBattleTab({
                       0
                     </button>
                     <span>+150px</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                    <CloudRain className="w-3.5 h-3.5" /> Погода и GPU-эффекты атмосферы (Видно всем игрокам)
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    WebGL шейдер в реальном времени
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                  <div className="md:col-span-8 flex flex-wrap gap-1.5">
+                    {WEATHER_PRESETS.map((preset) => {
+                      const active = (roomData.weatherType || 'none') === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => updateRoomSettings({ weatherType: preset.id })}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                            active
+                              ? 'bg-sky-500 border-sky-400 text-slate-950 font-bold shadow-sm'
+                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="md:col-span-4 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-400 font-medium">Интенсивность</span>
+                      <span className="font-mono font-bold text-sky-400">
+                        {Math.round((roomData.weatherIntensity ?? 0.65) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={Math.round((roomData.weatherIntensity ?? 0.65) * 100)}
+                      onChange={(e) =>
+                        updateRoomSettings({
+                          weatherIntensity: parseInt(e.target.value, 10) / 100
+                        })
+                      }
+                      className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
+                    />
                   </div>
                 </div>
               </div>
