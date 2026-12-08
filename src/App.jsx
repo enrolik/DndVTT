@@ -1071,7 +1071,7 @@ export default function App() {
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
               <Dices className="w-7 h-7 text-slate-950 stroke-[2.5]" />
             </div>
-            <h1 className="text-2xl font-extrabold tracking-wide text-amber-400">
+            <h1 className="text-2xl font-serif font-extrabold tracking-wide text-amber-400">
               ULTIMA DRACONIS
             </h1>
             <p className="text-xs text-slate-400 leading-relaxed">
@@ -1279,7 +1279,7 @@ export default function App() {
               <Dices className="w-5 h-5 text-slate-950 stroke-[2.5]" />
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-400 leading-none">
+              <h1 className="text-sm sm:text-base font-serif font-extrabold tracking-wide text-amber-400 leading-none">
                 ULTIMA DRACONIS
               </h1>
               <span className="text-[10px] text-slate-400 tracking-wider uppercase">
@@ -1455,6 +1455,7 @@ export default function App() {
             activeWorldId={activeWorldId}
             setActiveWorldId={setActiveWorldId}
             loreEntries={loreEntries}
+            allRoomsList={allRoomsList}
             showToast={showToast}
           />
         )}
@@ -3783,6 +3784,7 @@ function LoreChronicleTab({
   activeWorldId,
   setActiveWorldId,
   loreEntries,
+  allRoomsList = [],
   showToast
 }) {
   const isDM = profile.role === 'dm';
@@ -3797,6 +3799,11 @@ function LoreChronicleTab({
   const [selectedEntryId, setSelectedEntryId] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
+  const [partyRosterOpen, setPartyRosterOpen] = useState(false);
+  const [partyRosterLoading, setPartyRosterLoading] = useState(false);
+  const [partyCharactersList, setPartyCharactersList] = useState([]);
+  const [inspectedCharId, setInspectedCharId] = useState('');
+  const [inspectedSubTab, setInspectedSubTab] = useState('main');
 
   const [formState, setFormState] = useState({
     category: 'npc',
@@ -3999,6 +4006,74 @@ function LoreChronicleTab({
     showToast('Запись удалена из хроники');
   };
 
+  const loadPartyPlayerSheets = async () => {
+    if (!user || !isDM) return;
+    setPartyRosterLoading(true);
+    try {
+      const candidateMemberIds = new Set();
+      (allRoomsList || []).forEach((room) => {
+        Object.values(room.members || {}).forEach((m) => {
+          if (m?.uid && m.uid !== effectiveUid && m.uid !== user.uid && m.role !== 'dm') {
+            candidateMemberIds.add(m.uid);
+          }
+        });
+      });
+
+      const foundChars = [];
+      for (const playerUid of candidateMemberIds) {
+        try {
+          const pSnap = await getDoc(
+            doc(db, 'artifacts', appId, 'users', playerUid, 'settings', 'profile')
+          );
+          const pData = pSnap.exists() ? pSnap.data() : {};
+          const cCol = collection(db, 'artifacts', appId, 'users', playerUid, 'characters');
+          const cSnap = await new Promise((resolve) => {
+            const unsub = onSnapshot(
+              cCol,
+              (s) => {
+                unsub();
+                resolve(s);
+              },
+              () => {
+                unsub();
+                resolve(null);
+              }
+            );
+          });
+          if (cSnap && !cSnap.empty) {
+            cSnap.docs.forEach((d) => {
+              foundChars.push({
+                id: `${playerUid}__${d.id}`,
+                rawId: d.id,
+                ownerUid: playerUid,
+                ownerName: pData.displayName || 'Игрок',
+                ...d.data()
+              });
+            });
+          }
+        } catch (err) {
+          console.error('Ошибка чтения листа игрока:', err);
+        }
+      }
+
+      setPartyCharactersList(foundChars);
+      if (foundChars.length > 0 && !foundChars.some((c) => c.id === inspectedCharId)) {
+        setInspectedCharId(foundChars[0].id);
+      }
+    } finally {
+      setPartyRosterLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (partyRosterOpen && isDM) {
+      loadPartyPlayerSheets();
+    }
+  }, [partyRosterOpen, isDM, allRoomsList.length]);
+
+  const inspectedChar =
+    partyCharactersList.find((c) => c.id === inspectedCharId) || partyCharactersList[0] || null;
+
   if (!activeWorld) {
     return (
       <div className="space-y-6">
@@ -4181,6 +4256,16 @@ function LoreChronicleTab({
           </div>
 
           <div className="flex items-center gap-2">
+            {isDM && (
+              <button
+                type="button"
+                onClick={() => setPartyRosterOpen(true)}
+                className="px-3.5 py-1.5 rounded-xl bg-purple-950/70 hover:bg-purple-900/80 border border-purple-500/40 text-purple-200 font-bold text-xs flex items-center gap-1.5 transition-all"
+                title="Просмотр листов персонажей игроков (только чтение)"
+              >
+                <Users className="w-4 h-4 text-purple-300" /> Листы игроков
+              </button>
+            )}
             <button
               type="button"
               onClick={openCreateModal}
@@ -4640,6 +4725,315 @@ function LoreChronicleTab({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {isDM && partyRosterOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl my-auto">
+            <div className="px-5 py-4 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-amber-300 flex items-center gap-2">
+                    Листы персонажей игроков
+                    <span className="px-2 py-0.5 rounded-md bg-purple-950 border border-purple-500/40 text-purple-300 text-[10px] font-mono uppercase">
+                      Только чтение
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Просмотр характеристик, навыков, снаряжения и заклинаний участников без риска изменить лист
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={loadPartyPlayerSheets}
+                  disabled={partyRosterLoading}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition-colors"
+                >
+                  {partyRosterLoading ? 'Обновление...' : 'Обновить'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPartyRosterOpen(false)}
+                  className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {partyRosterLoading && partyCharactersList.length === 0 ? (
+              <div className="p-14 text-center text-xs text-slate-400">
+                Загрузка листов персонажей игроков...
+              </div>
+            ) : partyCharactersList.length === 0 ? (
+              <div className="p-14 text-center space-y-2">
+                <Users className="w-10 h-10 text-slate-700 mx-auto" />
+                <p className="text-sm font-semibold text-slate-400">
+                  Листы других игроков пока не найдены
+                </p>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Убедитесь, что игроки подключились к вашему лобби боевого стола хотя бы один раз и создали лист персонажа.
+                </p>
+              </div>
+            ) : (
+              <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+                <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-800 p-3.5 space-y-2 overflow-y-auto bg-slate-950/50">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                    Персонажи ({partyCharactersList.length})
+                  </div>
+                  {partyCharactersList.map((c) => {
+                    const selected = inspectedChar?.id === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setInspectedCharId(c.id)}
+                        className={`w-full text-left p-3 rounded-xl border flex items-center gap-3 transition-all ${
+                          selected
+                            ? 'bg-amber-500/15 border-amber-500 text-amber-100'
+                            : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                          {c.avatar ? (
+                            <img src={c.avatar} alt={c.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <Shield className="w-5 h-5 text-amber-400/70" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold text-sm truncate">
+                            {c.name || 'Безымянный'}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {c.race || 'Раса'} • {c.className || 'Класс'} (ур. {c.level || 1})
+                          </div>
+                          <div className="text-[10px] text-purple-300/80 truncate mt-0.5">
+                            Игрок: {c.ownerName}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {inspectedChar && (
+                  <div className="lg:col-span-8 p-5 space-y-5 overflow-y-auto">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-14 h-14 rounded-2xl bg-slate-950 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
+                          {inspectedChar.avatar ? (
+                            <img
+                              src={inspectedChar.avatar}
+                              alt={inspectedChar.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Shield className="w-7 h-7 text-amber-400/50" />
+                          )}
+                        </div>
+                        <div>
+                          <h4 className="text-xl font-extrabold text-amber-300">
+                            {inspectedChar.name || 'Безымянный'}
+                          </h4>
+                          <p className="text-xs text-slate-400">
+                            {inspectedChar.race} • {inspectedChar.className} • Уровень{' '}
+                            {inspectedChar.level || 1} • Игрок: {inspectedChar.ownerName}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        {[
+                          { id: 'main', label: 'Статы и Бой' },
+                          { id: 'spells', label: `Заклинания (${(inspectedChar.spells || []).length})` },
+                          { id: 'story', label: 'История' }
+                        ].map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setInspectedSubTab(t.id)}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                              inspectedSubTab === t.id
+                                ? 'bg-amber-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] uppercase text-slate-400 block">КД</span>
+                        <span className="text-lg font-extrabold font-mono text-sky-300">
+                          {inspectedChar.ac ?? 10}
+                        </span>
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] uppercase text-slate-400 block">Хиты</span>
+                        <span className="text-lg font-extrabold font-mono text-rose-300">
+                          {inspectedChar.hpCurrent ?? 0}/{inspectedChar.hpMax ?? 0}
+                          {(inspectedChar.hpTemp || 0) > 0 && (
+                            <span className="text-xs text-sky-400 ml-1">+{inspectedChar.hpTemp}</span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] uppercase text-slate-400 block">Скорость</span>
+                        <span className="text-lg font-extrabold font-mono text-emerald-300">
+                          {inspectedChar.speed ?? 30} фт.
+                        </span>
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <span className="text-[10px] uppercase text-slate-400 block">Мастерство</span>
+                        <span className="text-lg font-extrabold font-mono text-amber-400">
+                          {formatMod(getProficiencyBonus(inspectedChar.level))}
+                        </span>
+                      </div>
+                    </div>
+
+                    {inspectedSubTab === 'main' && (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                          {ABILITIES.map((ab) => {
+                            const score = inspectedChar.stats?.[ab.key] ?? 10;
+                            const mod = getModifier(score);
+                            return (
+                              <div
+                                key={ab.key}
+                                className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center"
+                              >
+                                <span className="text-[10px] font-bold text-slate-400 block">
+                                  {ab.short}
+                                </span>
+                                <span className="text-lg font-extrabold font-mono text-amber-400 block">
+                                  {formatMod(mod)}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500">{score}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {(inspectedChar.attacks || []).length > 0 && (
+                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                              Атаки
+                            </span>
+                            <div className="space-y-1.5">
+                              {inspectedChar.attacks.map((atk) => (
+                                <div
+                                  key={atk.id}
+                                  className="flex items-center justify-between text-xs bg-slate-900 border border-slate-800/80 rounded-lg px-3 py-2"
+                                >
+                                  <div>
+                                    <span className="font-bold text-slate-200">{atk.name}</span>{' '}
+                                    <span className="text-[11px] text-slate-500">({atk.type})</span>
+                                  </div>
+                                  <div className="font-mono text-xs">
+                                    <span className="text-amber-300 font-bold mr-2">{atk.bonus}</span>
+                                    <span className="text-rose-300 font-bold">{atk.damage}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                              Снаряжение и Монеты
+                            </span>
+                            <div className="text-[11px] font-mono text-amber-300">
+                              ПМ: {inspectedChar.currency?.pp || 0} • ЗМ: {inspectedChar.currency?.gp || 0} •
+                              СМ: {inspectedChar.currency?.sp || 0} • ММ: {inspectedChar.currency?.cp || 0}
+                            </div>
+                            <div
+                              className="text-xs text-slate-300 leading-relaxed"
+                              dangerouslySetInnerHTML={{
+                                __html: inspectedChar.equipment || '<span class="text-slate-500">Пусто</span>'
+                              }}
+                            />
+                          </div>
+
+                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                              Способности и Черты
+                            </span>
+                            <div
+                              className="text-xs text-slate-300 leading-relaxed"
+                              dangerouslySetInnerHTML={{
+                                __html: inspectedChar.features || '<span class="text-slate-500">Не указаны</span>'
+                              }}
+                            />
+                            {inspectedChar.feats && (
+                              <div
+                                className="text-xs text-purple-200/90 leading-relaxed pt-2 border-t border-slate-800"
+                                dangerouslySetInnerHTML={{ __html: inspectedChar.feats }}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {inspectedSubTab === 'spells' && (
+                      <div className="space-y-3">
+                        {(inspectedChar.spells || []).length === 0 ? (
+                          <p className="text-xs text-slate-500 py-8 text-center">
+                            У персонажа нет записанных заклинаний.
+                          </p>
+                        ) : (
+                          (inspectedChar.spells || []).map((sp) => (
+                            <div
+                              key={sp.id}
+                              className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-sm text-purple-300">{sp.name}</span>
+                                <span className="text-[11px] font-mono text-slate-400">
+                                  {Number(sp.level) === 0 ? 'Заговор' : `${sp.level} круг`} • {sp.school}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                                {sp.description}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {inspectedSubTab === 'story' && (
+                      <div className="space-y-3 text-xs text-slate-300">
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                          <span className="font-bold text-emerald-400 block">Цели и Задачи</span>
+                          <p className="whitespace-pre-line">{inspectedChar.goals || 'Не указаны'}</p>
+                        </div>
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                          <span className="font-bold text-amber-400 block">История персонажа</span>
+                          <p className="whitespace-pre-line leading-relaxed">
+                            {inspectedChar.backstory || 'История пока не написана.'}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
