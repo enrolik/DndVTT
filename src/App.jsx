@@ -93,6 +93,31 @@ const SPELL_SCHOOLS = [
   'Вызов'
 ];
 
+const DAMAGE_TYPES = [
+  'Рубящий',
+  'Колющий',
+  'Дробящий',
+  'Огонь',
+  'Холод',
+  'Электричество',
+  'Кислота',
+  'Яд',
+  'Некротический',
+  'Излучение',
+  'Психический',
+  'Силовое поле',
+  'Звук'
+];
+
+const RICH_TEXT_COLORS = [
+  { label: 'Светлый', hex: '#e2e8f0' },
+  { label: 'Золотой', hex: '#fbbf24' },
+  { label: 'Алый', hex: '#fb7185' },
+  { label: 'Изумрудный', hex: '#34d399' },
+  { label: 'Небесный', hex: '#38bdf8' },
+  { label: 'Аметистовый', hex: '#c084fc' }
+];
+
 const AOE_COLORS = [
   { name: 'Огненный оранжевый', hex: '#f97316' },
   { name: 'Ледяной голубой', hex: '#38bdf8' },
@@ -177,6 +202,7 @@ const DEFAULT_CHARACTER = {
   size: 'Средний',
   equipment: 'Кольчуга, щит, длинный меч, длинный лук, 20 стрел, набор путешественника.',
   features: 'Боевой стиль: Оборона (+1 к КД в доспехах).\nВторое дыхание: бонусным действием восстановить 1к10 + уровень хитов.',
+  feats: '',
   notes: 'Ищет пропавший фамильный клинок в землях Невервинтера.',
   personalityTraits: '',
   ideals: '',
@@ -1246,7 +1272,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-amber-500/20">
+      <header className="fixed top-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg shadow-slate-950/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center shadow-md shadow-amber-500/20">
@@ -1404,7 +1430,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-28 sm:pt-20 pb-5">
         {activeTab === 'character' && (
           <CharacterSheetTab
             characters={characters}
@@ -1647,21 +1673,30 @@ function CharacterSheetTab({
   const [showAddSpell, setShowAddSpell] = useState(false);
   const [spellAbilityOpen, setSpellAbilityOpen] = useState(false);
   const spellAbilityRef = useRef(null);
+  const [addDamageTypeOpen, setAddDamageTypeOpen] = useState(false);
+  const addDamageTypeRef = useRef(null);
+  const [editDamageTypeOpen, setEditDamageTypeOpen] = useState(false);
+  const editDamageTypeRef = useRef(null);
 
   useEffect(() => {
-    if (!spellAbilityOpen) return;
-    const handleOutside = (e) => {
+    const handleOutsideDropdowns = (e) => {
       if (spellAbilityRef.current && !spellAbilityRef.current.contains(e.target)) {
         setSpellAbilityOpen(false);
       }
+      if (addDamageTypeRef.current && !addDamageTypeRef.current.contains(e.target)) {
+        setAddDamageTypeOpen(false);
+      }
+      if (editDamageTypeRef.current && !editDamageTypeRef.current.contains(e.target)) {
+        setEditDamageTypeOpen(false);
+      }
     };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('mousedown', handleOutsideDropdowns);
+    document.addEventListener('touchstart', handleOutsideDropdowns);
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('mousedown', handleOutsideDropdowns);
+      document.removeEventListener('touchstart', handleOutsideDropdowns);
     };
-  }, [spellAbilityOpen]);
+  }, []);
 
   const [newSpell, setNewSpell] = useState({
     name: '',
@@ -1704,6 +1739,13 @@ function CharacterSheetTab({
   const passiveInvestigation =
     10 + getModifier(activeChar.stats?.int) + investigationProfLevel * profBonus;
 
+  const strScore = Number(activeChar.stats?.str) || 10;
+  const strMod = getModifier(strScore);
+  const longJumpRunning = Math.max(0, strScore);
+  const longJumpStanding = Math.floor(longJumpRunning / 2);
+  const highJumpRunning = Math.max(0, 3 + strMod);
+  const highJumpStanding = Math.floor(highJumpRunning / 2);
+
   const spellAbilityKey = activeChar.spellcastingAbility || 'none';
   const spellAbilityMod =
     spellAbilityKey !== 'none' ? getModifier(activeChar.stats?.[spellAbilityKey]) : 0;
@@ -1712,7 +1754,6 @@ function CharacterSheetTab({
   const currentSlots = activeChar.spellSlots || DEFAULT_SPELL_SLOTS;
   const spellsList = activeChar.spells || [];
 
-  const strScore = Number(activeChar.stats?.str) || 10;
   const creatureSize = activeChar.size || 'Средний';
   const sizeCarryMult =
     creatureSize === 'Крошечный'
@@ -2873,6 +2914,54 @@ function CharacterSheetTab({
                 </div>
               </div>
             </div>
+
+            <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2 shadow-md">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+                  <Navigation className="w-3.5 h-3.5 shrink-0" />
+                  <span>Прыжки (от Силы {strScore})</span>
+                </div>
+                <span className="text-[10px] text-slate-500">Правила D&D 5e</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800/90 space-y-1">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Прыжок в длину
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-slate-400 text-[11px]">С разбегом (10 фт):</span>
+                    <span className="font-mono font-extrabold text-emerald-300 text-sm">
+                      {longJumpRunning} фт.
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-slate-500 text-[11px]">С места:</span>
+                    <span className="font-mono font-bold text-slate-300 text-xs">
+                      {longJumpStanding} фт.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800/90 space-y-1">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Прыжок в высоту
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-slate-400 text-[11px]">С разбегом (10 фт):</span>
+                    <span className="font-mono font-extrabold text-sky-300 text-sm">
+                      {highJumpRunning} фт.
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-slate-500 text-[11px]">С места:</span>
+                    <span className="font-mono font-bold text-slate-300 text-xs">
+                      {highJumpStanding} фт.
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="lg:col-span-7 space-y-5">
@@ -3178,15 +3267,53 @@ function CharacterSheetTab({
                           }
                           className="sm:col-span-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-amber-200 focus:outline-none focus:border-amber-500"
                         />
-                        <input
-                          type="text"
-                          placeholder="Тип (Рубящий...)"
-                          value={editingAttackData.type}
-                          onChange={(e) =>
-                            setEditingAttackData({ ...editingAttackData, type: e.target.value })
-                          }
-                          className="sm:col-span-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-amber-500"
-                        />
+                        <div ref={editDamageTypeRef} className="relative sm:col-span-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditDamageTypeOpen((prev) => !prev)}
+                            className="w-full px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-500/50 text-xs text-slate-200 flex items-center justify-between gap-1.5 transition-colors"
+                          >
+                            <span className="truncate">{editingAttackData.type || 'Рубящий'}</span>
+                            <svg
+                              className={`w-3.5 h-3.5 text-amber-400 shrink-0 transition-transform ${
+                                editDamageTypeOpen ? 'rotate-180' : ''
+                              }`}
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="6 9 12 15 18 9" />
+                            </svg>
+                          </button>
+                          {editDamageTypeOpen && (
+                            <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 rounded-xl p-1 shadow-2xl z-30 space-y-0.5">
+                              {DAMAGE_TYPES.map((dmgType) => {
+                                const selected = (editingAttackData.type || 'Рубящий') === dmgType;
+                                return (
+                                  <button
+                                    key={dmgType}
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingAttackData({ ...editingAttackData, type: dmgType });
+                                      setEditDamageTypeOpen(false);
+                                    }}
+                                    className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors ${
+                                      selected
+                                        ? 'bg-amber-500/20 text-amber-300 font-bold'
+                                        : 'text-slate-300 hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{dmgType}</span>
+                                    {selected && <Check className="w-3.5 h-3.5 text-amber-400" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -3286,13 +3413,54 @@ function CharacterSheetTab({
                   onChange={(e) => setNewAttack({ ...newAttack, name: e.target.value })}
                   className="col-span-2 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
                 />
-                <input
-                  type="text"
-                  placeholder="Тип (Рубящий...)"
-                  value={newAttack.type}
-                  onChange={(e) => setNewAttack({ ...newAttack, type: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-amber-500"
-                />
+                <div ref={addDamageTypeRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setAddDamageTypeOpen((prev) => !prev)}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-xs text-slate-200 flex items-center justify-between gap-1 transition-colors"
+                    title="Выберите тип урона"
+                  >
+                    <span className="truncate">{newAttack.type || 'Рубящий'}</span>
+                    <svg
+                      className={`w-3.5 h-3.5 text-amber-400 shrink-0 transition-transform ${
+                        addDamageTypeOpen ? 'rotate-180' : ''
+                      }`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {addDamageTypeOpen && (
+                    <div className="absolute left-0 min-w-[165px] mt-1.5 max-h-52 overflow-y-auto bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 rounded-xl p-1 shadow-2xl z-30 space-y-0.5">
+                      {DAMAGE_TYPES.map((dmgType) => {
+                        const selected = (newAttack.type || 'Рубящий') === dmgType;
+                        return (
+                          <button
+                            key={dmgType}
+                            type="button"
+                            onClick={() => {
+                              setNewAttack({ ...newAttack, type: dmgType });
+                              setAddDamageTypeOpen(false);
+                            }}
+                            className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors ${
+                              selected
+                                ? 'bg-amber-500/20 text-amber-300 font-bold'
+                                : 'text-slate-300 hover:bg-slate-800'
+                            }`}
+                          >
+                            <span>{dmgType}</span>
+                            {selected && <Check className="w-3.5 h-3.5 text-amber-400" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
                 <input
                   type="text"
                   placeholder="+5"
@@ -3317,28 +3485,6 @@ function CharacterSheetTab({
             </div>
 
             <div className="space-y-4">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                  <Award className="w-4 h-4" /> Умения, Классовые Особенности и Черты
-                </h4>
-                <textarea
-                  ref={(el) => {
-                    if (el) {
-                      el.style.height = 'auto';
-                      el.style.height = `${Math.max(170, el.scrollHeight)}px`;
-                    }
-                  }}
-                  value={activeChar.features || ''}
-                  onChange={(e) => {
-                    e.target.style.height = 'auto';
-                    e.target.style.height = `${Math.max(170, e.target.scrollHeight)}px`;
-                    onUpdateChar({ features: e.target.value });
-                  }}
-                  placeholder="Опишите расовые особенности, умения класса, архетипа и выбранные черты..."
-                  className="w-full min-h-[170px] p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 leading-relaxed resize-y overflow-hidden focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
@@ -3467,27 +3613,160 @@ function CharacterSheetTab({
                     </div>
                   </div>
                 </div>
-                <textarea
-                  ref={(el) => {
-                    if (el) {
-                      el.style.height = 'auto';
-                      el.style.height = `${Math.max(170, el.scrollHeight)}px`;
-                    }
-                  }}
+                <RichCharacterTextBlock
                   value={activeChar.equipment || ''}
-                  onChange={(e) => {
-                    e.target.style.height = 'auto';
-                    e.target.style.height = `${Math.max(170, e.target.scrollHeight)}px`;
-                    onUpdateChar({ equipment: e.target.value });
-                  }}
+                  onChange={(val) => onUpdateChar({ equipment: val })}
                   placeholder="Перечислите доспехи, оружие, зелья, магические предметы и походное снаряжение..."
-                  className="w-full min-h-[170px] p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 leading-relaxed resize-y overflow-hidden focus:outline-none focus:border-amber-500"
+                  minHeight={150}
+                />
+              </div>
+
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" /> Способности и Умения
+                </h4>
+                <RichCharacterTextBlock
+                  value={activeChar.features || ''}
+                  onChange={(val) => onUpdateChar({ features: val })}
+                  placeholder="Опишите расовые особенности, классовые способности и умения архетипа..."
+                  minHeight={150}
+                />
+              </div>
+
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-purple-400" /> Черты
+                </h4>
+                <RichCharacterTextBlock
+                  value={activeChar.feats || ''}
+                  onChange={(val) => onUpdateChar({ feats: val })}
+                  placeholder="Перечислите выбранные черты персонажа (Мастер больших двуручных, Бдительный, Боевой заклинатель...)"
+                  minHeight={130}
                 />
               </div>
             </div>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ============================================================================
+// РЕДАКТОР ТЕКСТА ЛИСТА ПЕРСОНАЖА С ПАНЕЛЬЮ ФОРМАТИРОВАНИЯ ПРИ ВЫДЕЛЕНИИ
+// ============================================================================
+function RichCharacterTextBlock({ value, onChange, placeholder, minHeight = 140 }) {
+  const editorRef = useRef(null);
+  const [toolbarPos, setToolbarPos] = useState(null);
+
+  const normalizeHtml = (raw) => {
+    if (!raw) return '';
+    if (/<[a-z][\s\S]*>/i.test(raw)) return raw;
+    return raw
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+  };
+
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    const desired = normalizeHtml(value);
+    if (el.innerHTML !== desired && document.activeElement !== el) {
+      el.innerHTML = desired;
+    }
+  }, [value]);
+
+  const updateToolbarFromSelection = () => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      setToolbarPos(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.commonAncestorContainer)) {
+      setToolbarPos(null);
+      return;
+    }
+    const text = sel.toString();
+    if (!text.trim()) {
+      setToolbarPos(null);
+      return;
+    }
+    const rect = range.getBoundingClientRect();
+    const hostRect = el.parentElement.getBoundingClientRect();
+    setToolbarPos({
+      top: Math.max(-44, rect.top - hostRect.top - 42),
+      left: Math.max(8, Math.min(hostRect.width - 255, rect.left - hostRect.left))
+    });
+  };
+
+  const applyFormat = (cmd, arg = null) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    try {
+      document.execCommand('styleWithCSS', false, true);
+    } catch {}
+    document.execCommand(cmd, false, arg);
+    onChange(el.innerHTML);
+    setTimeout(updateToolbarFromSelection, 0);
+  };
+
+  return (
+    <div className="relative">
+      {toolbarPos && (
+        <div
+          onMouseDown={(e) => e.preventDefault()}
+          style={{ top: `${toolbarPos.top}px`, left: `${toolbarPos.left}px` }}
+          className="absolute z-30 flex items-center gap-1 bg-slate-900/95 backdrop-blur-xl border border-amber-500/50 rounded-xl px-2 py-1 shadow-2xl"
+        >
+          <button
+            type="button"
+            onClick={() => applyFormat('bold')}
+            className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-100 font-extrabold text-xs flex items-center justify-center transition-colors"
+            title="Жирный"
+          >
+            Ж
+          </button>
+          <button
+            type="button"
+            onClick={() => applyFormat('italic')}
+            className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-100 italic font-serif text-xs flex items-center justify-center transition-colors"
+            title="Курсив"
+          >
+            К
+          </button>
+          <div className="w-px h-4 bg-slate-700 mx-0.5" />
+          <div className="flex items-center gap-1">
+            {RICH_TEXT_COLORS.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                onClick={() => applyFormat('foreColor', c.hex)}
+                style={{ backgroundColor: c.hex }}
+                title={`Цвет текста: ${c.label}`}
+                className="w-4 h-4 rounded-full border border-slate-700 hover:scale-115 transition-transform"
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div
+        ref={editorRef}
+        contentEditable
+        suppressContentEditableWarning
+        data-placeholder={placeholder}
+        onInput={(e) => onChange(e.currentTarget.innerHTML)}
+        onMouseUp={updateToolbarFromSelection}
+        onKeyUp={updateToolbarFromSelection}
+        onBlur={() => setTimeout(() => setToolbarPos(null), 150)}
+        style={{ minHeight: `${minHeight}px` }}
+        className="w-full p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 leading-relaxed focus:outline-none focus:border-amber-500 whitespace-pre-wrap break-words empty:before:content-[attr(data-placeholder)] empty:before:text-slate-500 empty:before:pointer-events-none"
+      />
     </div>
   );
 }
@@ -4984,120 +5263,98 @@ function VttBattleTab({
         }, 5200);
         wa.timers.push(echoTimer);
       } else if (mode === 'embers') {
-        // Глубокое гудение раскалённой лавы и горящего костра + живой треск поленьев и пузырей магмы
-        const lavaRumble = ctx.createBufferSource();
-        lavaRumble.buffer = noiseBuffer;
-        lavaRumble.loop = true;
+        // Мягкий, тёплый звук очага и тлеющих углей (без резких высоких частот)
+        const hearthRumble = ctx.createBufferSource();
+        hearthRumble.buffer = noiseBuffer;
+        hearthRumble.loop = true;
 
         const rumbleLp = ctx.createBiquadFilter();
         rumbleLp.type = 'lowpass';
-        rumbleLp.frequency.value = 135;
+        rumbleLp.frequency.value = 110;
 
         const rumbleLfo = ctx.createOscillator();
         rumbleLfo.type = 'sine';
-        rumbleLfo.frequency.value = 0.24;
+        rumbleLfo.frequency.value = 0.18;
 
         const rumbleLfoGain = ctx.createGain();
-        rumbleLfoGain.gain.value = 38;
+        rumbleLfoGain.gain.value = 25;
 
         const rumbleGain = ctx.createGain();
-        rumbleGain.gain.value = 0.48;
+        rumbleGain.gain.value = 0.36;
 
         rumbleLfo.connect(rumbleLfoGain);
         rumbleLfoGain.connect(rumbleLp.frequency);
-        lavaRumble.connect(rumbleLp);
+        hearthRumble.connect(rumbleLp);
         rumbleLp.connect(rumbleGain);
         rumbleGain.connect(masterGain);
 
-        lavaRumble.start();
+        hearthRumble.start();
         rumbleLfo.start();
 
-        // Ровное дыхание пламени костра
-        const flameRoar = ctx.createBufferSource();
-        flameRoar.buffer = noiseBuffer;
-        flameRoar.loop = true;
+        // Тёплое приглушённое дыхание пламени
+        const warmFlame = ctx.createBufferSource();
+        warmFlame.buffer = noiseBuffer;
+        warmFlame.loop = true;
 
-        const flameBp = ctx.createBiquadFilter();
-        flameBp.type = 'bandpass';
-        flameBp.frequency.value = 310;
-        flameBp.Q.value = 0.9;
+        const flameLp = ctx.createBiquadFilter();
+        flameLp.type = 'lowpass';
+        flameLp.frequency.value = 240;
 
         const flameGain = ctx.createGain();
-        flameGain.gain.value = 0.22;
+        flameGain.gain.value = 0.18;
 
-        flameRoar.connect(flameBp);
-        flameBp.connect(flameGain);
+        warmFlame.connect(flameLp);
+        flameLp.connect(flameGain);
         flameGain.connect(masterGain);
-        flameRoar.start();
+        warmFlame.start();
 
         wa.nodes.push(
-          lavaRumble,
+          hearthRumble,
           rumbleLp,
           rumbleLfo,
           rumbleLfoGain,
           rumbleGain,
-          flameRoar,
-          flameBp,
+          warmFlame,
+          flameLp,
           flameGain
         );
 
-        const fireAndLavaTimer = setInterval(() => {
+        const softEmberTimer = setInterval(() => {
           if (!wa.ctx || wa.activeMode !== 'embers') return;
           const now = wa.ctx.currentTime;
 
-          // Треск горящей древесины и искр костра
-          if (Math.random() > 0.25) {
-            const pops = Math.random() > 0.65 ? 2 : 1;
-            for (let i = 0; i < pops; i++) {
-              const t0 = now + i * (0.04 + Math.random() * 0.08);
-              const dur = 0.014 + Math.random() * 0.02;
-
-              const popBuf = wa.ctx.createBuffer(1, Math.ceil(wa.ctx.sampleRate * dur), wa.ctx.sampleRate);
-              const ch = popBuf.getChannelData(0);
-              for (let s = 0; s < ch.length; s++) {
-                const env = Math.pow(1 - s / ch.length, 2.3);
-                ch[s] = (Math.random() * 2 - 1) * env;
-              }
-
-              const popSrc = wa.ctx.createBufferSource();
-              popSrc.buffer = popBuf;
-
-              const woodBp = wa.ctx.createBiquadFilter();
-              woodBp.type = 'bandpass';
-              woodBp.frequency.setValueAtTime(900 + Math.random() * 1400, t0);
-              woodBp.Q.value = 1.7;
-
-              const popGain = wa.ctx.createGain();
-              popGain.gain.setValueAtTime(0.14 + Math.random() * 0.16, t0);
-
-              popSrc.connect(woodBp);
-              woodBp.connect(popGain);
-              popGain.connect(masterGain);
-              popSrc.start(t0);
+          // Редкий, очень мягкий приглушённый треск тлеющего уголька
+          if (Math.random() < 0.45) {
+            const dur = 0.025 + Math.random() * 0.025;
+            const popBuf = wa.ctx.createBuffer(
+              1,
+              Math.ceil(wa.ctx.sampleRate * dur),
+              wa.ctx.sampleRate
+            );
+            const ch = popBuf.getChannelData(0);
+            for (let s = 0; s < ch.length; s++) {
+              const progress = s / ch.length;
+              const env = Math.sin(progress * Math.PI) * Math.pow(1 - progress, 1.8);
+              ch[s] = (Math.random() * 2 - 1) * env;
             }
+
+            const popSrc = wa.ctx.createBufferSource();
+            popSrc.buffer = popBuf;
+
+            const softLp = wa.ctx.createBiquadFilter();
+            softLp.type = 'lowpass';
+            softLp.frequency.setValueAtTime(340 + Math.random() * 220, now);
+
+            const popGain = wa.ctx.createGain();
+            popGain.gain.setValueAtTime(0.05 + Math.random() * 0.05, now);
+
+            popSrc.connect(softLp);
+            softLp.connect(popGain);
+            popGain.connect(masterGain);
+            popSrc.start(now);
           }
-
-          // Глухой всплеск пузыря лавы
-          if (Math.random() < 0.22) {
-            const bubbleOsc = wa.ctx.createOscillator();
-            bubbleOsc.type = 'sine';
-            const fStart = 58 + Math.random() * 35;
-            bubbleOsc.frequency.setValueAtTime(fStart, now);
-            bubbleOsc.frequency.exponentialRampToValueAtTime(fStart * 1.9, now + 0.16);
-            bubbleOsc.frequency.exponentialRampToValueAtTime(42, now + 0.34);
-
-            const bGain = wa.ctx.createGain();
-            bGain.gain.setValueAtTime(0.0001, now);
-            bGain.gain.linearRampToValueAtTime(0.16, now + 0.06);
-            bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
-
-            bubbleOsc.connect(bGain);
-            bGain.connect(masterGain);
-            bubbleOsc.start(now);
-            bubbleOsc.stop(now + 0.38);
-          }
-        }, 320);
-        wa.timers.push(fireAndLavaTimer);
+        }, 550);
+        wa.timers.push(softEmberTimer);
       } else if (mode === 'night') {
         const breezeSrc = ctx.createBufferSource();
         breezeSrc.buffer = noiseBuffer;
