@@ -1120,9 +1120,7 @@ export default function App() {
 
         <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-slate-950/90 border border-amber-500/40 overflow-hidden flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
-              <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
-            </div>
+            <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
             <h1 className="text-2xl font-serif font-extrabold tracking-wide text-amber-400">
               ULTIMA DRACONIS
             </h1>
