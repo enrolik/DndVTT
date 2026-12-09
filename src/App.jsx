@@ -5934,7 +5934,14 @@ function VttBattleTab({
   const bestiaryDropdownRef = useRef(null);
   const [openConditionMenuTokenId, setOpenConditionMenuTokenId] = useState(null);
   const [conditionMenuPos, setConditionMenuPos] = useState({ top: 0, left: 0 });
+  const [mapImageBounds, setMapImageBounds] = useState(null);
   const viewportRef = useRef(null);
+
+  useEffect(() => {
+    if (!roomData?.mapImage) {
+      setMapImageBounds(null);
+    }
+  }, [roomData?.mapImage]);
 
   useEffect(() => {
     if (!bestiaryDropdownOpen) return;
@@ -7160,6 +7167,13 @@ function VttBattleTab({
   const gs = roomData.gridSize || 50;
   const gOffX = roomData.gridOffsetX || 0;
   const gOffY = roomData.gridOffsetY || 0;
+  const hasMapImage = Boolean(roomData.mapImage);
+  const gridAreaWidth = hasMapImage
+    ? mapImageBounds?.width || 1400
+    : 1400;
+  const gridAreaHeight = hasMapImage
+    ? mapImageBounds?.height || 1000
+    : 1000;
   const drawingsList = roomData.drawings || [];
   const membersList = Object.values(roomData.members || {}).filter(
     (m) => m.uid !== roomData.hostId && m.role !== 'dm'
@@ -7188,7 +7202,7 @@ function VttBattleTab({
             onTouchStart={handlePointerDownCanvas}
             onTouchMove={handlePointerMove}
             onTouchEnd={handlePointerUp}
-            className={`relative w-full h-[72vh] min-h-[580px] max-h-[880px] bg-slate-950 border-y-2 border-slate-800 overflow-hidden select-none overscroll-contain touch-none shadow-inner ${
+            className={`relative w-full h-[80vh] min-h-[600px] max-h-[900px] bg-slate-950 border-y-2 border-slate-800 overflow-hidden select-none overscroll-contain touch-none shadow-inner ${
               tool !== 'move' ? 'cursor-crosshair' : isPanning ? 'cursor-grabbing' : 'cursor-grab'
             }`}
           >
@@ -7206,6 +7220,15 @@ function VttBattleTab({
                   src={roomData.mapImage}
                   alt="Боевая карта"
                   draggable={false}
+                  onLoad={(e) => {
+                    const imgEl = e.currentTarget;
+                    if (imgEl.naturalWidth && imgEl.naturalHeight) {
+                      setMapImageBounds({
+                        width: imgEl.naturalWidth,
+                        height: imgEl.naturalHeight
+                      });
+                    }
+                  }}
                   className="block max-w-none pointer-events-none"
                 />
               ) : (
@@ -7218,8 +7241,12 @@ function VttBattleTab({
 
               {roomData.gridEnabled && (
                 <svg
-                  className="absolute inset-0 w-full h-full pointer-events-none"
-                  style={{ opacity: roomData.gridOpacity ?? 0.35 }}
+                  style={{
+                    width: `${gridAreaWidth}px`,
+                    height: `${gridAreaHeight}px`,
+                    opacity: roomData.gridOpacity ?? 0.35
+                  }}
+                  className="absolute top-0 left-0 pointer-events-none"
                 >
                   <defs>
                     <pattern
@@ -8512,6 +8539,89 @@ function VttBattleTab({
                       0
                     </button>
                     <span>+150px</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-800">
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Цвет сетки</span>
+                    <span className="font-mono font-bold text-amber-300 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 px-2 py-0.5 rounded-md uppercase">
+                      {roomData.gridColor || '#f59e0b'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {[
+                      { label: 'Золотой', hex: '#f59e0b' },
+                      { label: 'Белый', hex: '#f8fafc' },
+                      { label: 'Чёрный', hex: '#020617' },
+                      { label: 'Небесный', hex: '#38bdf8' },
+                      { label: 'Изумрудный', hex: '#10b981' },
+                      { label: 'Алый', hex: '#ef4444' },
+                      { label: 'Фиолетовый', hex: '#a855f7' }
+                    ].map((presetColor) => {
+                      const active = (roomData.gridColor || '#f59e0b').toLowerCase() === presetColor.hex;
+                      return (
+                        <button
+                          key={presetColor.hex}
+                          type="button"
+                          title={presetColor.label}
+                          onClick={() => updateRoomSettings({ gridColor: presetColor.hex })}
+                          style={{ backgroundColor: presetColor.hex }}
+                          className={`w-6 h-6 rounded-full border transition-transform ${
+                            active
+                              ? 'border-white scale-115 ring-2 ring-amber-400/70'
+                              : 'border-slate-600 hover:scale-110'
+                          }`}
+                        />
+                      );
+                    })}
+                    <label
+                      title="Выбрать произвольный цвет сетки"
+                      className="ml-auto px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-300 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Свой</span>
+                      <input
+                        type="color"
+                        value={roomData.gridColor || '#f59e0b'}
+                        onChange={(e) => updateRoomSettings({ gridColor: e.target.value })}
+                        className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 font-medium">Прозрачность сетки</span>
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 px-2 py-0.5 rounded-md">
+                      {Math.round((roomData.gridOpacity ?? 0.35) * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={5}
+                    value={Math.round((roomData.gridOpacity ?? 0.35) * 100)}
+                    onChange={(e) =>
+                      updateRoomSettings({
+                        gridOpacity: parseInt(e.target.value, 10) / 100
+                      })
+                    }
+                    className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-slate-600">
+                    <span>5% (еле заметна)</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoomSettings({ gridOpacity: 0.35 })}
+                      className="text-slate-500 hover:text-amber-400 transition-colors"
+                    >
+                      35%
+                    </button>
+                    <span>100%</span>
                   </div>
                 </div>
               </div>
