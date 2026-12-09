@@ -8547,9 +8547,6 @@ function VttBattleTab({
                 <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-400 font-medium">Цвет сетки</span>
-                    <span className="font-mono font-bold text-amber-300 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 px-2 py-0.5 rounded-md uppercase">
-                      {roomData.gridColor || '#f59e0b'}
-                    </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
                     {[
@@ -8581,12 +8578,12 @@ function VttBattleTab({
                       title="Выбрать произвольный цвет сетки"
                       className="ml-auto px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-300 flex items-center gap-1.5 cursor-pointer"
                     >
-                      <span>Свой</span>
+                      <span>RGB</span>
                       <input
                         type="color"
                         value={roomData.gridColor || '#f59e0b'}
                         onChange={(e) => updateRoomSettings({ gridColor: e.target.value })}
-                        className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
+                        className="w-6 h-6 rounded-full bg-transparent border-0 p-0 appearance-none [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border [&::-webkit-color-swatch]:border-white/40 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border [&::-moz-color-swatch]:border-white/40"
                       />
                     </label>
                   </div>
