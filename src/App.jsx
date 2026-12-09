@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
@@ -126,6 +127,57 @@ const AOE_COLORS = [
   { name: 'Золотой свет', hex: '#eab308' },
   { name: 'Кроваво-красный', hex: '#ef4444' },
   { name: 'Белый', hex: '#f8fafc' }
+];
+
+const TOKEN_CONDITIONS = [
+  {
+    id: 'blinded',
+    label: 'Ослеплён',
+    short: 'Слеп',
+    icon: '🙈',
+    badgeClass: 'bg-slate-800 border-slate-500 text-slate-200',
+    ruleHint: 'D&D 5e: не видит карту и окружение, проваливает проверки зрения; атаки с помехой, атаки по нему с преимуществом.'
+  },
+  {
+    id: 'poisoned',
+    label: 'Отравлен',
+    short: 'Яд',
+    icon: '🤢',
+    badgeClass: 'bg-emerald-950 border-emerald-500 text-emerald-300',
+    ruleHint: 'D&D 5e: помеха на броски атаки и проверки характеристик.'
+  },
+  {
+    id: 'prone',
+    label: 'Сбит с ног',
+    short: 'Лежит',
+    icon: '🛌',
+    badgeClass: 'bg-amber-950 border-amber-500 text-amber-300',
+    ruleHint: 'D&D 5e: может только ползать (встать — половина скорости); помеха на атаки, ближние атаки по нему с преимуществом.'
+  },
+  {
+    id: 'concentration',
+    label: 'Концентрация',
+    short: 'Конц.',
+    icon: '🔮',
+    badgeClass: 'bg-purple-950 border-purple-500 text-purple-300',
+    ruleHint: 'D&D 5e: при получении урона спасбросок ТЕЛ (Сл 10 или половина урона).'
+  },
+  {
+    id: 'cover',
+    label: 'Укрытие',
+    short: 'Укр.',
+    icon: '🛡️',
+    badgeClass: 'bg-sky-950 border-sky-500 text-sky-300',
+    ruleHint: 'D&D 5e: +2 к КД и спасброскам Ловкости (1/2) или +5 (3/4).'
+  },
+  {
+    id: 'invisible',
+    label: 'Невидимка',
+    short: 'Невид.',
+    icon: '👻',
+    badgeClass: 'bg-indigo-950 border-indigo-400 text-indigo-200',
+    ruleHint: 'D&D 5e: скрыт от глаз противников; его атаки с преимуществом, атаки по нему с помехой.'
+  }
 ];
 
 const DEFAULT_SPELL_SLOTS = {
@@ -1068,9 +1120,10 @@ export default function App() {
 
         <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
-              <Dices className="w-7 h-7 text-slate-950 stroke-[2.5]" />
-            </div>
+            <img
+              src="/squad.png"
+              className="w-48 sm:w-56 h-auto mx-auto object-contain rounded-2xl"
+              />
             <h1 className="text-2xl font-serif font-extrabold tracking-wide text-amber-400">
               ULTIMA DRACONIS
             </h1>
@@ -1132,7 +1185,7 @@ export default function App() {
                   onChange={(e) =>
                     setGoogleFallbackForm({ ...googleFallbackForm, email: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
                 />
                 <input
                   type="text"
@@ -1141,7 +1194,7 @@ export default function App() {
                   onChange={(e) =>
                     setGoogleFallbackForm({ ...googleFallbackForm, displayName: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
                 />
                 <button
                   type="submit"
@@ -2289,7 +2342,7 @@ function CharacterSheetTab({
               })()}
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 flex flex-col items-center justify-center">
               <span className="text-[11px] uppercase tracking-wider text-slate-400">
                 Сложность спасброска (Сл)
               </span>
@@ -2298,7 +2351,7 @@ function CharacterSheetTab({
               </span>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 flex flex-col items-center justify-center">
               <span className="text-[11px] uppercase tracking-wider text-slate-400">
                 Бонус атаки заклинанием
               </span>
@@ -2316,7 +2369,7 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-purple-400" /> Ячейки заклинаний по кругам
@@ -2681,14 +2734,14 @@ function CharacterSheetTab({
                         }
                       })
                     }
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-200 focus:outline-none focus:border-amber-500"
+                    className="w-full bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-200 focus:outline-none focus:border-amber-500"
                   />
                 </div>
               ))}
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 space-y-3">
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-sky-400 block mb-1.5">
                   Прочие владения (Доспехи, Оружие, Инструменты)
@@ -2716,7 +2769,7 @@ function CharacterSheetTab({
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 space-y-3">
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-emerald-400 block mb-1.5">
                   Союзники и Организации
@@ -2745,7 +2798,7 @@ function CharacterSheetTab({
             </div>
           </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+          <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
               <Scroll className="w-4 h-4" /> История персонажа (Предыстория и Биография)
             </h3>
@@ -2788,7 +2841,7 @@ function CharacterSheetTab({
               return (
                 <div
                   key={ab.key}
-                  className="bg-slate-900 border border-slate-800 hover:border-amber-500/35 rounded-2xl p-3.5 flex gap-3.5 transition-all"
+                  className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 hover:border-amber-500/35 rounded-2xl p-3.5 flex gap-3.5 transition-all"
                 >
                   <div className="w-24 shrink-0 bg-slate-950/90 border border-slate-800/90 rounded-xl p-2.5 flex flex-col items-center justify-center text-center">
                     <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
@@ -2810,7 +2863,7 @@ function CharacterSheetTab({
                       onBlur={() => {
                         if (activeChar.stats?.[ab.key] === '') handleStatChange(ab.key, '10');
                       }}
-                      className="w-14 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-center text-xs font-mono text-slate-300 focus:outline-none focus:border-amber-500"
+                      className="w-14 py-0.5 rounded-lg bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 text-center text-xs font-mono text-slate-300 focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
@@ -2885,7 +2938,7 @@ function CharacterSheetTab({
               );
             })}
 
-            <div className="bg-slate-900 border border-amber-500/35 rounded-2xl p-3.5 space-y-2 shadow-md">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-3.5 space-y-2 shadow-md">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
                 <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>Пассивные чувства</span>
@@ -2915,7 +2968,7 @@ function CharacterSheetTab({
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2 shadow-md">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-emerald-500/35 rounded-2xl p-3.5 space-y-2 shadow-md">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
                   <Navigation className="w-3.5 h-3.5 shrink-0" />
@@ -2967,7 +3020,7 @@ function CharacterSheetTab({
           <div className="lg:col-span-7 space-y-5">
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center">
+                <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-xl p-2.5 flex flex-col items-center">
                   <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-400">
                     <Shield className="w-3.5 h-3.5 text-sky-400" />
                     <span>КД</span>
@@ -2988,7 +3041,7 @@ function CharacterSheetTab({
                   />
                 </div>
 
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center">
+                <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-xl p-2.5 flex flex-col items-center">
                   <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-400">
                     <Zap className="w-3.5 h-3.5 text-amber-400" />
                     <span>Инициатива</span>
@@ -3008,7 +3061,7 @@ function CharacterSheetTab({
                   </button>
                 </div>
 
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center">
+                <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-xl p-2.5 flex flex-col items-center">
                   <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-400">
                     <Navigation className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Скорость</span>
@@ -3032,7 +3085,7 @@ function CharacterSheetTab({
                   </div>
                 </div>
 
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center">
+                <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-xl p-2.5 flex flex-col items-center">
                   <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-400">
                     <Sparkles className="w-3.5 h-3.5 text-purple-400" />
                     <span>Владение</span>
@@ -3086,7 +3139,7 @@ function CharacterSheetTab({
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
@@ -3243,7 +3296,7 @@ function CharacterSheetTab({
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                 <Sword className="w-4 h-4" /> Атаки и Боевые Действия
               </h3>
@@ -3417,7 +3470,7 @@ function CharacterSheetTab({
                   <button
                     type="button"
                     onClick={() => setAddDamageTypeOpen((prev) => !prev)}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-xs text-slate-200 flex items-center justify-between gap-1 transition-colors"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 hover:border-amber-500/50 text-xs text-slate-200 flex items-center justify-between gap-1 transition-colors"
                     title="Выберите тип урона"
                   >
                     <span className="truncate">{newAttack.type || 'Рубящий'}</span>
@@ -3485,7 +3538,7 @@ function CharacterSheetTab({
             </div>
 
             <div className="space-y-4">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+              <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                     <Backpack className="w-4 h-4" /> Кошель и Монеты
@@ -3571,7 +3624,7 @@ function CharacterSheetTab({
                 </div>
               </div>
 
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                     <Backpack className="w-4 h-4" /> Снаряжение и Инвентарь
@@ -3621,7 +3674,7 @@ function CharacterSheetTab({
                 />
               </div>
 
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+              <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-2.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4" /> Способности и Умения
                 </h4>
@@ -3633,7 +3686,7 @@ function CharacterSheetTab({
                 />
               </div>
 
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+              <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-2.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
                   <Award className="w-4 h-4 text-purple-400" /> Черты
                 </h4>
@@ -4078,7 +4131,7 @@ function LoreChronicleTab({
   if (!activeWorld) {
     return (
       <div className="space-y-6">
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-amber-400 flex items-center gap-2">
               <BookOpen className="w-5 h-5" /> Миры
@@ -4176,7 +4229,7 @@ function LoreChronicleTab({
               <div
                 key={w.id}
                 onClick={() => handleSelectWorld(w)}
-                className="bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-4 cursor-pointer transition-all space-y-2"
+                className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 hover:border-amber-500/50 rounded-2xl p-4 cursor-pointer transition-all space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-bold text-base text-amber-300 truncate">{w.name}</h3>
@@ -4245,7 +4298,7 @@ function LoreChronicleTab({
 
   return (
     <div className="space-y-6">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="border-b border-slate-800 pb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-amber-400 flex items-center gap-2">
@@ -4344,7 +4397,7 @@ function LoreChronicleTab({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2 max-h-[680px] overflow-y-auto shadow-xl">
+          <div className="lg:col-span-4 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-3.5 space-y-2 max-h-[680px] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-800/80">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Записи ({filteredEntries.length})
@@ -4597,7 +4650,7 @@ function LoreChronicleTab({
                   placeholder="Или вставьте URL изображения..."
                   value={formState.image?.startsWith('data:') ? '' : formState.image}
                   onChange={(e) => setFormState({ ...formState, image: e.target.value })}
-                  className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-amber-500"
+                  className="w-full px-2.5 py-1 rounded-lg bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 text-xs text-slate-300 focus:outline-none focus:border-amber-500"
                 />
               </div>
             </div>
@@ -4935,7 +4988,7 @@ function LoreChronicleTab({
                               {inspectedChar.attacks.map((atk) => (
                                 <div
                                   key={atk.id}
-                                  className="flex items-center justify-between text-xs bg-slate-900 border border-slate-800/80 rounded-lg px-3 py-2"
+                                  className="flex items-center justify-between text-xs bg-slate-900/5 backdrop-blur-xl border border-amber-200/35/80 rounded-lg px-3 py-2"
                                 >
                                   <div>
                                     <span className="font-bold text-slate-200">{atk.name}</span>{' '}
@@ -5856,6 +5909,8 @@ function VttBattleTab({
   const [selectedBestiaryId, setSelectedBestiaryId] = useState('');
   const [bestiaryDropdownOpen, setBestiaryDropdownOpen] = useState(false);
   const bestiaryDropdownRef = useRef(null);
+  const [openConditionMenuTokenId, setOpenConditionMenuTokenId] = useState(null);
+  const [conditionMenuPos, setConditionMenuPos] = useState({ top: 0, left: 0 });
   const viewportRef = useRef(null);
 
   useEffect(() => {
@@ -5872,6 +5927,31 @@ function VttBattleTab({
       document.removeEventListener('touchstart', handleOutside);
     };
   }, [bestiaryDropdownOpen]);
+
+  useEffect(() => {
+    if (!openConditionMenuTokenId) return;
+    const handleCloseCondMenu = (e) => {
+      if (
+        !e.target.closest?.('[data-condition-picker]') &&
+        !e.target.closest?.('[data-condition-menu-portal]')
+      ) {
+        setOpenConditionMenuTokenId(null);
+      }
+    };
+    const handleRepositionOrClose = () => {
+      setOpenConditionMenuTokenId(null);
+    };
+    document.addEventListener('mousedown', handleCloseCondMenu);
+    document.addEventListener('touchstart', handleCloseCondMenu);
+    window.addEventListener('resize', handleRepositionOrClose);
+    window.addEventListener('scroll', handleRepositionOrClose, true);
+    return () => {
+      document.removeEventListener('mousedown', handleCloseCondMenu);
+      document.removeEventListener('touchstart', handleCloseCondMenu);
+      window.removeEventListener('resize', handleRepositionOrClose);
+      window.removeEventListener('scroll', handleRepositionOrClose, true);
+    };
+  }, [openConditionMenuTokenId]);
 
   const persistActiveRoom = async (code) => {
     if (!user) return;
@@ -6167,6 +6247,7 @@ function VttBattleTab({
       hpMax: Number(enemyForm.hp) || 10,
       ac: Number(enemyForm.ac) || 12,
       initiative: Number(enemyForm.initiative) || 10,
+      conditions: [],
       hideStats: true,
       x: 150,
       y: 150
@@ -6294,6 +6375,17 @@ function VttBattleTab({
   const deleteToken = async (tokenId) => {
     if (!user || !roomCode || !isRoomDM) return;
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${roomCode}`, tokenId));
+  };
+
+  const toggleTokenCondition = async (token, conditionId) => {
+    if (!user || !roomCode || !token) return;
+    if (!isRoomDM && token.ownerId !== user.uid) return;
+    const current = Array.isArray(token.conditions) ? token.conditions : [];
+    const exists = current.includes(conditionId);
+    const next = exists
+      ? current.filter((c) => c !== conditionId)
+      : [...current, conditionId];
+    await updateToken(token.id, { conditions: next });
   };
 
   const handleCloseRoom = async () => {
@@ -6946,7 +7038,7 @@ function VttBattleTab({
                   return (
                     <div
                       key={r.code}
-                      className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5"
+                      className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-xl px-3.5 py-2.5"
                     >
                       <div>
                         <div className="flex items-center gap-2">
@@ -7048,6 +7140,16 @@ function VttBattleTab({
     (m) => m.uid !== roomData.hostId && m.role !== 'dm'
   );
 
+  // Проверка по правилам D&D 5e: ослеплён ли текущий игрок (его активный токен)
+  const myOwnedTokens = tokens.filter((t) => t.ownerId === user?.uid && t.type === 'player');
+  const myPrimaryToken =
+    myOwnedTokens.find((t) => activeChar && t.id === `player_${user?.uid}_${activeChar.id}`) ||
+    myOwnedTokens[0] ||
+    null;
+  const isViewerBlinded =
+    !isRoomDM &&
+    Boolean(myPrimaryToken && Array.isArray(myPrimaryToken.conditions) && myPrimaryToken.conditions.includes('blinded'));
+
   return (
     <div className="space-y-4">
       <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen space-y-4">
@@ -7136,6 +7238,24 @@ function VttBattleTab({
                 const isStatsHiddenForPlayer =
                   !isRoomDM && t.type === 'enemy' && (t.hideStats ?? true);
 
+                const condList = Array.isArray(t.conditions) ? t.conditions : [];
+                const isBlinded = condList.includes('blinded');
+                const isPoisoned = condList.includes('poisoned');
+                const isProne = condList.includes('prone');
+                const hasConcentration = condList.includes('concentration');
+                const hasCover = condList.includes('cover');
+                const isInvisible = condList.includes('invisible');
+
+                // Невидимость D&D 5e: вражеский невидимый токен полностью скрыт от игроков
+                if (!isRoomDM && t.type === 'enemy' && isInvisible) {
+                  return null;
+                }
+
+                // Слепота D&D 5e: ослеплённый игрок не видит другие токены на поле (видит только свой токен)
+                if (isViewerBlinded && t.ownerId !== user?.uid) {
+                  return null;
+                }
+
                 return (
                   <div
                     key={t.id}
@@ -7158,10 +7278,27 @@ function VttBattleTab({
                       <div className="absolute -inset-1.5 rounded-full border-2 border-amber-400 animate-ping pointer-events-none" />
                     )}
 
+                    {/* Аура отравления (зелёное свечение) */}
+                    {isPoisoned && (
+                      <div className="absolute -inset-1 rounded-full bg-emerald-500/25 ring-2 ring-emerald-400/70 pointer-events-none" />
+                    )}
+
+                    {/* Аура концентрации (фиолетовое кольцо) */}
+                    {hasConcentration && (
+                      <div className="absolute -inset-2 rounded-full border border-dashed border-purple-400/90 pointer-events-none" />
+                    )}
+
+                    {/* Аура укрытия (голубой щитовой контур) */}
+                    {hasCover && (
+                      <div className="absolute -inset-1 rounded-full ring-2 ring-sky-400/80 pointer-events-none" />
+                    )}
+
                     <div
                       style={{ borderColor: t.color || '#38bdf8' }}
-                      className={`w-full h-full rounded-full border-2 bg-slate-900 overflow-hidden shadow-lg flex items-center justify-center relative ${
+                      className={`w-full h-full rounded-full border-2 bg-slate-900 overflow-hidden shadow-lg flex items-center justify-center relative transition-transform duration-200 ${
                         isActiveTurn ? 'ring-2 ring-amber-400' : ''
+                      } ${isInvisible ? 'opacity-45 border-dashed' : ''} ${
+                        isProne ? 'rotate-90 scale-90' : ''
                       }`}
                     >
                       {t.avatar ? (
@@ -7169,7 +7306,9 @@ function VttBattleTab({
                           src={t.avatar}
                           alt={t.name}
                           draggable={false}
-                          className="w-full h-full object-cover pointer-events-none"
+                          className={`w-full h-full object-cover pointer-events-none ${
+                            isBlinded ? 'grayscale brightness-75' : ''
+                          }`}
                         />
                       ) : (
                         <span
@@ -7179,8 +7318,15 @@ function VttBattleTab({
                           {t.name?.slice(0, 2)}
                         </span>
                       )}
+
+                      {isBlinded && (
+                        <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center pointer-events-none">
+                          <EyeOff className="w-4 h-4 text-slate-200" />
+                        </div>
+                      )}
                     </div>
 
+                    {/* Плашка имени и ХП над токеном */}
                     <div className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-slate-950/90 border border-slate-800 px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-200 pointer-events-none shadow">
                       {t.name}
                       {!isStatsHiddenForPlayer && (
@@ -7194,6 +7340,24 @@ function VttBattleTab({
                         </div>
                       )}
                     </div>
+
+                    {/* Компактные значки активных эффектов прямо под токеном */}
+                    {condList.length > 0 && (
+                      <div className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-0.5 pointer-events-none z-10">
+                        {condList.map((cid) => {
+                          const meta = TOKEN_CONDITIONS.find((item) => item.id === cid);
+                          if (!meta) return null;
+                          return (
+                            <span
+                              key={cid}
+                              className={`w-4 h-4 rounded-full border flex items-center justify-center text-[9px] leading-none shadow ${meta.badgeClass}`}
+                            >
+                              {meta.icon}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -7224,6 +7388,24 @@ function VttBattleTab({
               />
             )}
 
+            {/* Оверлей слепоты по правилам D&D 5e: ослеплённый персонаж не видит карту */}
+            {isViewerBlinded && (
+              <div className="absolute inset-0 z-15 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+                <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center mb-3 shadow-2xl">
+                  <EyeOff className="w-8 h-8 text-amber-400" />
+                </div>
+                <h4 className="text-base sm:text-lg font-extrabold text-slate-100">
+                  Ваш персонаж ослеплён (Состояние: Ослеплён)
+                </h4>
+                <p className="text-xs sm:text-sm text-slate-400 max-w-md mt-1.5 leading-relaxed">
+                  По правилам D&amp;D 5e вы ничего не видите и автоматически проваливаете проверки характеристик, связанные со зрением. Броски атаки совершаются с помехой, а атаки по вам — с преимуществом.
+                </p>
+                <span className="mt-3 px-3 py-1 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-amber-300">
+                  Карта откроется автоматически, когда эффект «Ослеплён» будет снят
+                </span>
+              </div>
+            )}
+
             {activeRulerStart && activeRulerEnd && (
               <div className="absolute top-3 left-3 bg-slate-900/95 border border-amber-500/50 px-3 py-1.5 rounded-xl text-xs font-mono text-amber-300 shadow-lg pointer-events-none">
                 {liveRuler?.ownerId && liveRuler.ownerId !== user?.uid && (
@@ -7239,7 +7421,7 @@ function VttBattleTab({
             <div
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
-              className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-24px)] flex flex-wrap items-center justify-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-700/90 p-1.5 rounded-2xl shadow-2xl"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-24px)] flex flex-wrap items-center justify-center gap-1.5 bg-transparent border-none rounded-2xl shadow-2xl"
             >
               <div className="flex items-center bg-slate-950/90 border border-slate-800 rounded-xl p-1 gap-0.5">
                 {[
@@ -7531,11 +7713,18 @@ function VttBattleTab({
                     const isEnemy = c.type === 'enemy';
                     const hideStats = !isRoomDM && isEnemy && (c.hideStats ?? true);
                     const canEditToken = isRoomDM || c.ownerId === user?.uid;
+                    const condList = Array.isArray(c.conditions) ? c.conditions : [];
+                    const isPickerOpen = openConditionMenuTokenId === c.id;
+
+                    // Скрываем невидимого врага из списка инициативы для игроков
+                    if (!isRoomDM && isEnemy && condList.includes('invisible')) {
+                      return null;
+                    }
 
                     return (
                       <div
                         key={c.id}
-                        className={`p-2.5 rounded-xl border transition-all ${
+                        className={`p-2.5 rounded-xl border transition-all relative ${
                           isTurn
                             ? 'bg-amber-500/20 border-amber-500'
                             : 'bg-slate-950/90 border-slate-800'
@@ -7558,7 +7747,88 @@ function VttBattleTab({
                             <span className="font-bold text-xs text-slate-200 truncate">{c.name}</span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
+                            {canEditToken && (
+                              <div data-condition-picker className="relative">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    if (isPickerOpen) {
+                                      setOpenConditionMenuTokenId(null);
+                                      return;
+                                    }
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    const menuWidth = 248;
+                                    const menuHeight = 168;
+                                    const left = Math.max(
+                                      12,
+                                      Math.min(
+                                        window.innerWidth - menuWidth - 12,
+                                        rect.right - menuWidth
+                                      )
+                                    );
+                                    const top =
+                                      rect.bottom + 6 + menuHeight > window.innerHeight - 12
+                                        ? Math.max(12, rect.top - menuHeight - 6)
+                                        : rect.bottom + 6;
+                                    setConditionMenuPos({ top, left });
+                                    setOpenConditionMenuTokenId(c.id);
+                                  }}
+                                  className={`px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition-colors ${
+                                    condList.length > 0
+                                      ? 'bg-purple-950/70 border-purple-500/50 text-purple-200'
+                                      : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-300'
+                                  }`}
+                                  title="Статусы и эффекты D&D 5e"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  <span>Эффекты{condList.length > 0 ? ` (${condList.length})` : ''}</span>
+                                </button>
+
+                                {isPickerOpen &&
+                                  typeof document !== 'undefined' &&
+                                  createPortal(
+                                    <div
+                                      data-condition-menu-portal
+                                      style={{
+                                        top: `${conditionMenuPos.top}px`,
+                                        left: `${conditionMenuPos.left}px`,
+                                        width: '248px'
+                                      }}
+                                      onMouseDown={(e) => e.stopPropagation()}
+                                      onTouchStart={(e) => e.stopPropagation()}
+                                      className="fixed bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 rounded-xl p-2 shadow-2xl z-[9999] space-y-1"
+                                    >
+                                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 pb-1 border-b border-slate-800">
+                                        Состояния D&amp;D 5e
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-1 pt-0.5">
+                                        {TOKEN_CONDITIONS.map((cond) => {
+                                          const active = condList.includes(cond.id);
+                                          return (
+                                            <button
+                                              key={cond.id}
+                                              type="button"
+                                              title={cond.ruleHint}
+                                              onClick={() => toggleTokenCondition(c, cond.id)}
+                                              className={`px-2 py-1.5 rounded-lg border text-left text-[11px] font-semibold flex items-center gap-1.5 transition-all ${
+                                                active
+                                                  ? `${cond.badgeClass} shadow-sm`
+                                                  : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-slate-200'
+                                              }`}
+                                            >
+                                              <span>{cond.icon}</span>
+                                              <span className="truncate">{cond.label}</span>
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>,
+                                    document.body
+                                  )}
+                              </div>
+                            )}
+
                             {isDmModeActive && isEnemy && (
                               <button
                                 onClick={() => updateToken(c.id, { hideStats: !(c.hideStats ?? true) })}
@@ -7593,12 +7863,39 @@ function VttBattleTab({
                           </div>
                         </div>
 
+                        {/* Активные бейджи состояний под именем в списке боя */}
+                        {condList.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            {condList.map((cid) => {
+                              const meta = TOKEN_CONDITIONS.find((item) => item.id === cid);
+                              if (!meta) return null;
+                              return (
+                                <button
+                                  key={cid}
+                                  type="button"
+                                  disabled={!canEditToken}
+                                  onClick={() => canEditToken && toggleTokenCondition(c, cid)}
+                                  title={`${meta.ruleHint}${canEditToken ? ' (нажмите, чтобы снять)' : ''}`}
+                                  className={`px-1.5 py-0.5 rounded-md border text-[10px] font-semibold flex items-center gap-1 transition-opacity ${
+                                    meta.badgeClass
+                                  } ${canEditToken ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'}`}
+                                >
+                                  <span>{meta.icon}</span>
+                                  <span>{meta.short}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
                           <div className="flex items-center gap-2">
                             <span>
                               КД:{' '}
                               <strong className="text-sky-300 font-mono">
-                                {hideStats ? '???' : c.ac ?? 10}
+                                {hideStats
+                                  ? '???'
+                                  : `${c.ac ?? 10}${condList.includes('cover') ? ' (+укр.)' : ''}`}
                               </strong>
                             </span>
                             <span>
@@ -8021,7 +8318,7 @@ function VttBattleTab({
                 <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-400 font-medium">Размер клетки</span>
-                    <span className="font-mono font-bold text-amber-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md">
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 px-2 py-0.5 rounded-md">
                       {Number(roomData.gridSize) || 50} px
                     </span>
                   </div>
@@ -8043,7 +8340,7 @@ function VttBattleTab({
                 <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-400 font-medium">Сдвиг сетки X</span>
-                    <span className="font-mono font-bold text-amber-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md">
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 px-2 py-0.5 rounded-md">
                       {Number(roomData.gridOffsetX) || 0} px
                     </span>
                   </div>
@@ -8072,7 +8369,7 @@ function VttBattleTab({
                 <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-400 font-medium">Сдвиг сетки Y</span>
-                    <span className="font-mono font-bold text-amber-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md">
+                    <span className="font-mono font-bold text-amber-400 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 px-2 py-0.5 rounded-md">
                       {Number(roomData.gridOffsetY) || 0} px
                     </span>
                   </div>
@@ -8335,7 +8632,7 @@ function BestiaryTab({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-xl">
+      <div className="lg:col-span-4 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 space-y-3 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-amber-400 flex items-center gap-2">
@@ -8650,7 +8947,7 @@ function BestiaryTab({
               {(form.actions || []).map((act) => (
                 <div
                   key={act.id}
-                  className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-lg px-3 py-2 text-xs"
                 >
                   <div>
                     <span className="font-bold text-slate-200">{act.name}</span>{' '}
