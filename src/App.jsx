@@ -1118,7 +1118,7 @@ export default function App() {
       <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 relative overflow-hidden flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(245,158,11,0.14),_transparent_55%),radial-gradient(circle_at_bottom_right,_rgba(168,85,247,0.12),_transparent_50%)] pointer-events-none" />
 
-        <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
             <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
             <h1 className="text-2xl font-serif font-extrabold tracking-wide text-amber-400">
@@ -1325,8 +1325,8 @@ export default function App() {
       <header className="fixed top-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg shadow-slate-950/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden flex items-center justify-center shadow-md shadow-amber-500/20">
-              <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
+            <div className="w-9 h-9 rounded-xl bg-slate-900/5 overflow-hidden flex items-center justify-center">
+              <img src="/squadMain.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-serif font-extrabold tracking-wide text-amber-400 leading-none">
