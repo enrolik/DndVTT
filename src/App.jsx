@@ -1103,8 +1103,8 @@ export default function App() {
   if (authChecking) {
     return (
       <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-200 flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center animate-pulse shadow-lg shadow-amber-500/20 mb-3">
-          <Dices className="w-6 h-6 text-slate-950 stroke-[2.5]" />
+        <div className="w-14 h-14 rounded-2xl bg-slate-900/80 border border-amber-500/40 overflow-hidden flex items-center justify-center animate-pulse shadow-lg shadow-amber-500/20 mb-3">
+          <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
         </div>
         <p className="text-xs uppercase tracking-widest text-amber-400 font-bold">
           Открываем врата ULTIMA DRACONIS...
@@ -1120,10 +1120,9 @@ export default function App() {
 
         <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
-            <img
-              src="/squad.png"
-              className="w-48 sm:w-56 h-auto mx-auto object-contain rounded-2xl"
-              />
+            <div className="w-16 h-16 rounded-2xl bg-slate-950/90 border border-amber-500/40 overflow-hidden flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
+              <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
+            </div>
             <h1 className="text-2xl font-serif font-extrabold tracking-wide text-amber-400">
               ULTIMA DRACONIS
             </h1>
@@ -1328,8 +1327,8 @@ export default function App() {
       <header className="fixed top-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg shadow-slate-950/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center shadow-md shadow-amber-500/20">
-              <Dices className="w-5 h-5 text-slate-950 stroke-[2.5]" />
+            <div className="w-9 h-9 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden flex items-center justify-center shadow-md shadow-amber-500/20">
+              <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-serif font-extrabold tracking-wide text-amber-400 leading-none">
