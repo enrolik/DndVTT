@@ -1117,7 +1117,7 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-200 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen font-serif bg-gradient-to-t from-slate-950 to-slate-900 text-slate-200 flex flex-col items-center justify-center p-4">
         <div className="w-14 h-14 rounded-2xl bg-slate-900/80 border border-amber-500/40 overflow-hidden flex items-center justify-center animate-pulse shadow-lg shadow-amber-500/20 mb-3">
           <img src="/squad.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
         </div>
@@ -1130,8 +1130,8 @@ export default function App() {
 
   if (!gateAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 relative overflow-hidden flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(245,158,11,0.14),_transparent_55%),radial-gradient(circle_at_bottom_right,_rgba(168,85,247,0.12),_transparent_50%)] pointer-events-none" />
+      <div className="min-h-screen font-serif bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 relative overflow-hidden flex items-center justify-center p-4">
+        <div className="absolute inset-0 pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
@@ -1139,7 +1139,7 @@ export default function App() {
             <h1 className="text-2xl font-serif font-extrabold tracking-wide text-amber-400">
               ULTIMA DRACONIS
             </h1>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs font-serif text-slate-400 leading-relaxed">
               Виртуальный стол D&D 5e: листы персонажей, бестиарий, хроника мира и тактические бои
             </p>
           </div>
@@ -1221,7 +1221,7 @@ export default function App() {
 
           <div className="relative flex items-center justify-center">
             <div className="border-t border-slate-800 w-full" />
-            <span className="bg-slate-900 px-3 text-[11px] uppercase tracking-wider text-slate-500 shrink-0">
+            <span className="bg-slate-900 px-3 font-serif text-[11px] uppercase tracking-wider text-slate-500 shrink-0">
               или 
             </span>
             <div className="border-t border-slate-800 w-full" />
@@ -1237,8 +1237,8 @@ export default function App() {
                 }}
                 className={`py-2 rounded-lg text-xs font-bold transition-all ${
                   authTab === 'login'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500 font-serif text-slate-950 shadow-sm'
+                    : 'text-slate-400 font-serif hover:text-slate-200'
                 }`}
               >
                 Вход
@@ -1251,8 +1251,8 @@ export default function App() {
                 }}
                 className={`py-2 rounded-lg text-xs font-bold transition-all ${
                   authTab === 'register'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500 font-serif text-slate-950 shadow-sm'
+                    : 'text-slate-400 font-serif hover:text-slate-200'
                 }`}
               >
                 Регистрация
@@ -1277,14 +1277,14 @@ export default function App() {
                       placeholder="Напр. Торин или Мастер Эльминстер"
                       value={authForm.displayName}
                       onChange={(e) => setAuthForm({ ...authForm, displayName: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                      className="w-full font-serif pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Электронная почта (Email)</label>
+                <label className="text-[11px] text-slate-400 font-serif block mb-1">Электронная почта (Email)</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -1309,7 +1309,7 @@ export default function App() {
                     placeholder="Минимум 6 символов"
                     value={authForm.password}
                     onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                    className="font-serif w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -1336,7 +1336,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 flex flex-col">
+    <div className="min-h-screen font-serif bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 flex flex-col">
       <header className="fixed top-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg shadow-slate-950/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -1347,7 +1347,7 @@ export default function App() {
               <h1 className="text-sm sm:text-base font-serif font-extrabold tracking-wide text-amber-400 leading-none">
                 ULTIMA DRACONIS
               </h1>
-              <span className="text-[10px] text-slate-400 tracking-wider uppercase">
+              <span className="text-[10px] font-serif text-slate-400 tracking-wider uppercase">
                 D&D 5e VTT & Companion
               </span>
             </div>
@@ -1383,7 +1383,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setProfileMenuOpen((prev) => !prev)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/40 text-xs text-slate-200 transition-all shadow-sm"
+              className="flex font-serif items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/40 text-xs text-slate-200 transition-all shadow-sm"
               title="Меню профиля, роли и выхода"
             >
               {profile.role === 'dm' ? (
@@ -1406,7 +1406,7 @@ export default function App() {
             {profileMenuOpen && (
               <div className="absolute right-0 mt-2 w-72 bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-3.5 shadow-2xl z-50 space-y-3">
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[10px] font-serif font-bold uppercase tracking-wider text-slate-400 block">
                     Роль за столом
                   </span>
                   <div className="grid grid-cols-2 bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
@@ -1419,7 +1419,7 @@ export default function App() {
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <User className="w-3.5 h-3.5" /> Игрок
+                      <User className="w-3.5 h-3.5 font-serif" /> Игрок
                     </button>
                     <button
                       type="button"
@@ -1430,13 +1430,13 @@ export default function App() {
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <Crown className="w-3.5 h-3.5" /> Мастер
+                      <Crown className="w-3.5 h-3.5 font-serif" /> Мастер
                     </button>
                   </div>
                 </div>
 
                 <div className="space-y-1.5 pt-2 border-t border-slate-800">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[10px] font-serif font-bold uppercase tracking-wider text-slate-400 block">
                     Имя игрока
                   </span>
                   {isEditingProfile ? (
@@ -1471,7 +1471,7 @@ export default function App() {
                     >
                       <span className="truncate">{profile.displayName}</span>
                       <span className="flex items-center gap-1 text-[11px] text-amber-400 font-semibold shrink-0">
-                        <Edit3 className="w-3.5 h-3.5" /> Изменить
+                        <Edit3 className="w-3.5 h-3.5 font-serif" /> Изменить
                       </span>
                     </button>
                   )}
@@ -1486,7 +1486,7 @@ export default function App() {
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
                   >
-                    <LogOut className="w-3.5 h-3.5" /> Выйти из аккаунта
+                    <LogOut className="w-3.5 h-3.5 font-serif" /> Выйти из аккаунта
                   </button>
                 </div>
               </div>
@@ -1561,7 +1561,7 @@ export default function App() {
         {rollFeedOpen && localRolls.length > 0 && (
           <div className="w-72 sm:w-80 max-h-64 overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-3 shadow-2xl space-y-2">
             <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+              <span className="text-[11px] font-serif font-bold uppercase tracking-wider text-amber-400">
                 Журнал бросков
               </span>
               <button
@@ -1603,7 +1603,7 @@ export default function App() {
         {diceDrawerOpen && (
           <div className="w-72 bg-slate-900/95 backdrop-blur-md border border-amber-500/40 rounded-2xl p-3.5 shadow-2xl space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-amber-400">Быстрые кубы</span>
+              <span className="text-xs font-serif font-bold text-amber-400">Быстрые кубы</span>
               <button
                 onClick={() => setDiceDrawerOpen(false)}
                 className="text-slate-400 hover:text-white"
@@ -1668,7 +1668,7 @@ export default function App() {
                 type="button"
                 disabled={!Object.values(quickDiceCounts).some((v) => v > 0)}
                 onClick={rollQuickDicePool}
-                className="flex-1 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs transition-colors"
+                className="flex-1 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-serif font-bold text-xs transition-colors"
               >
                 {Object.values(quickDiceCounts).some((v) => v > 0)
                   ? `Кинуть (${Object.entries(quickDiceCounts)
@@ -1692,7 +1692,7 @@ export default function App() {
           )}
           <button
             onClick={() => setDiceDrawerOpen(!diceDrawerOpen)}
-            className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-red-600 text-slate-950 flex items-center justify-center shadow-xl shadow-amber-500/25 hover:scale-105 transition-transform"
+            className="w-12 h-12 font-serif rounded-2xl bg-gradient-to-br from-amber-500 to-red-600 text-slate-950 flex items-center justify-center shadow-xl shadow-amber-500/25 hover:scale-105 transition-transform"
             title="Бросить кубики"
           >
             <Dices className="w-6 h-6 stroke-[2.5]" />
@@ -1785,7 +1785,7 @@ function CharacterSheetTab({
 
   if (!activeChar) {
     return (
-      <div className="p-12 text-center text-slate-400 text-sm">
+      <div className="p-12 text-center font-serif text-slate-400 text-sm">
         Загрузка листа персонажа...
       </div>
     );
@@ -2127,7 +2127,7 @@ function CharacterSheetTab({
                   : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              <div className="text-xs font-bold leading-tight">
+              <div className="text-xs font-serif font-bold leading-tight">
                 {c.name || 'Безымянный'} (ур. {c.level || 1})
               </div>
               <div
@@ -2145,12 +2145,12 @@ function CharacterSheetTab({
             title={characters.length >= 10 ? 'Достигнут максимум (10 персонажей)' : 'Создать нового героя'}
             className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed border border-dashed border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-1"
           >
-            <Plus className="w-3.5 h-3.5" /> Новый герой ({characters.length}/10)
+            <Plus className="w-3.5 h-3.5 font-serif" /> Новый герой ({characters.length}/10)
           </button>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] font-serif text-slate-500">
             {saveStatus === 'saving'
               ? 'Сохранение...'
               : saveStatus === 'error'
@@ -2160,7 +2160,7 @@ function CharacterSheetTab({
           {characters.length > 1 && (
             <button
               onClick={() => setCharToDelete(activeChar)}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400"
+              className="p-1.5 rounded-lg font-serif text-slate-500 hover:text-rose-400"
               title="Удалить текущего персонажа"
             >
               <Trash2 className="w-4 h-4" />
@@ -2172,8 +2172,8 @@ function CharacterSheetTab({
       {charToDelete && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-rose-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <h3 className="text-base font-bold text-rose-300">Подтверждение удаления персонажа</h3>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <h3 className="text-base font-serif font-bold text-rose-300">Подтверждение удаления персонажа</h3>
+            <p className="text-xs font-serif sm:text-sm text-slate-300 leading-relaxed">
               Вы действительно хотите удалить персонажа{' '}
               <strong className="text-amber-300">«{charToDelete.name || 'Безымянный'}»</strong>?
               Это действие нельзя отменить.
@@ -2182,7 +2182,7 @@ function CharacterSheetTab({
               <button
                 type="button"
                 onClick={() => setCharToDelete(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-serif font-semibold text-slate-200"
               >
                 Отмена
               </button>
@@ -2193,7 +2193,7 @@ function CharacterSheetTab({
                   setCharToDelete(null);
                   await onDeleteChar(id);
                 }}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-serif font-bold text-white"
               >
                 Удалить персонажа
               </button>
@@ -2212,7 +2212,7 @@ function CharacterSheetTab({
                 <Shield className="w-10 h-10 text-amber-500/40" />
               )}
             </div>
-            <label className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex flex-col items-center justify-center cursor-pointer text-[11px] font-semibold text-amber-300">
+            <label className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex flex-col items-center justify-center cursor-pointer text-[11px] font-serif font-semibold text-amber-300">
               <Upload className="w-4 h-4 mb-1" />
               <span>Токен</span>
               <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
@@ -2221,7 +2221,7 @@ function CharacterSheetTab({
 
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
             <div className="sm:col-span-2">
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Имя Персонажа</label>
+              <label className="text-[11px] uppercase tracking-wider font-serif text-slate-400">Имя Персонажа</label>
               <input
                 type="text"
                 value={activeChar.name || ''}
@@ -2231,7 +2231,7 @@ function CharacterSheetTab({
             </div>
 
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Раса / Народ</label>
+              <label className="text-[11px] uppercase tracking-wider font-serif text-slate-400">Раса / Народ</label>
               <input
                 type="text"
                 value={activeChar.race || ''}
@@ -2241,7 +2241,7 @@ function CharacterSheetTab({
             </div>
 
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Класс</label>
+              <label className="text-[11px] uppercase tracking-wider font-serif text-slate-400">Класс</label>
               <input
                 type="text"
                 value={activeChar.className || ''}
@@ -2251,7 +2251,7 @@ function CharacterSheetTab({
             </div>
 
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Уровень</label>
+              <label className="text-[11px] uppercase tracking-wider font-serif text-slate-400">Уровень</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -2268,22 +2268,22 @@ function CharacterSheetTab({
                 onBlur={() => {
                   if (!activeChar.level) onUpdateChar({ level: 1 });
                 }}
-                className="w-full mt-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500"
+                className="w-full mt-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono font-serif font-bold text-amber-400 focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Предыстория</label>
+              <label className="text-[11px] uppercase tracking-wider font-serif text-slate-400">Предыстория</label>
               <input
                 type="text"
                 value={activeChar.background || ''}
                 onChange={(e) => onUpdateChar({ background: e.target.value })}
-                className="w-full mt-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-amber-500"
+                className="w-full mt-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-serif text-sm focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-slate-400">Мировоззрение</label>
+              <label className="text-[11px] uppercase tracking-wider font-serif text-slate-400">Мировоззрение</label>
               <input
                 type="text"
                 value={activeChar.alignment || ''}
@@ -2293,7 +2293,7 @@ function CharacterSheetTab({
             </div>
 
             <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl px-3 py-1.5 flex flex-col justify-center">
-              <span className="text-[10px] uppercase tracking-wider text-slate-400">Бонус Мастерства</span>
+              <span className="text-[10px] uppercase tracking-wider font-serif text-slate-400">Бонус Мастерства</span>
               <span className="text-lg font-extrabold text-amber-400 font-mono">
                 {formatMod(profBonus)}
               </span>
@@ -2312,7 +2312,7 @@ function CharacterSheetTab({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
           >
-            <Shield className="w-4 h-4" /> Характеристики и Бой
+            <Shield className="w-4 h-4 font-serif" /> Характеристики и Бой
           </button>
 
           <button
@@ -2323,7 +2323,7 @@ function CharacterSheetTab({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
           >
-            <Wand2 className="w-4 h-4" /> Заклинания ({spellsList.length})
+            <Wand2 className="w-4 h-4 font-serif" /> Заклинания ({spellsList.length})
           </button>
 
           <button
@@ -2334,34 +2334,34 @@ function CharacterSheetTab({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
           >
-            <BookOpen className="w-4 h-4" /> История и Личность
+            <BookOpen className="w-4 h-4 font-serif" /> История и Личность
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleShortRest}
-            className="px-3.5 py-2 rounded-xl bg-teal-950/70 hover:bg-teal-900/80 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+            className="px-3.5 py-2 rounded-xl bg-teal-950/70 hover:bg-teal-900/80 border border-teal-500/40 text-teal-200 text-xs font-serif font-semibold flex items-center gap-1.5 transition-all"
             title="Потратить кость хитов (1к + мод. ТЕЛ) и восстановить ресурсы короткого отдыха"
           >
-            <Heart className="w-3.5 h-3.5 text-emerald-400" /> Короткий отдых
+            <Heart className="w-3.5 h-3.5 text-emerald-400 font-serif" /> Короткий отдых
           </button>
 
           <button
             onClick={handleLongRest}
-            className="px-3.5 py-2 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+            className="px-3.5 py-2 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 text-xs font-serif font-semibold flex items-center gap-1.5 transition-all"
             title="Восстановить все хиты, ячейки заклинаний и ресурсы класса"
           >
-            <Moon className="w-3.5 h-3.5 text-amber-300" /> Долгий отдых
+            <Moon className="w-3.5 h-3.5 text-amber-300 font-serif" /> Долгий отдых
           </button>
         </div>
       </div>
 
       {sheetSubTab === 'spells' && (
-        <div className="space-y-6">
+        <div className="space-y-6 font-serif">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div ref={spellAbilityRef} className="relative bg-slate-900 border border-purple-500/30 rounded-2xl p-4">
-              <label className="text-[11px] uppercase tracking-wider text-slate-400 block mb-1.5">
+              <label className="text-[11px] uppercase tracking-wider text-slate-400 font-serif block mb-1.5">
                 Базовая характеристика заклинаний
               </label>
               {(() => {
@@ -2793,7 +2793,7 @@ function CharacterSheetTab({
       )}
 
       {sheetSubTab === 'story' && (
-        <div className="space-y-5">
+        <div className="space-y-5 font-serif">
           <div className="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
               <User className="w-4 h-4" /> Описание внешности персонажа
