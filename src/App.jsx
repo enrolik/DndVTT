@@ -119,6 +119,18 @@ const RICH_TEXT_COLORS = [
   { label: 'Аметистовый', hex: '#c084fc' }
 ];
 
+const CLASS_RESOURCE_PRESETS = [
+  { name: 'Второе дыхание', max: 1, resetOn: 'short' },
+  { name: 'Всплеск действий', max: 1, resetOn: 'short' },
+  { name: 'Ярость', max: 2, resetOn: 'long' },
+  { name: 'Очки Ки', max: 2, resetOn: 'short' },
+  { name: 'Единицы чародейства', max: 2, resetOn: 'long' },
+  { name: 'Вдохновение барда', max: 3, resetOn: 'long' },
+  { name: 'Божественный канал', max: 1, resetOn: 'short' },
+  { name: 'Наложение рук (хиты)', max: 5, resetOn: 'long' },
+  { name: 'Дикий облик', max: 2, resetOn: 'short' }
+];
+
 const AOE_COLORS = [
   { name: 'Огненный оранжевый', hex: '#f97316' },
   { name: 'Ледяной голубой', hex: '#38bdf8' },
@@ -215,6 +227,9 @@ const DEFAULT_CHARACTER = {
   attacks: [
     { id: '1', name: 'Длинный меч', bonus: '+5', damage: '1d8+3', type: 'Рубящий' },
     { id: '2', name: 'Длинный лук', bonus: '+4', damage: '1d8+2', type: 'Колющий' }
+  ],
+  classResources: [
+    { id: 'res_1', name: 'Второе дыхание', current: 1, max: 1, resetOn: 'short' }
   ],
   spellcastingAbility: 'none',
   spellSlots: DEFAULT_SPELL_SLOTS,
@@ -1719,6 +1734,12 @@ function CharacterSheetTab({
     damage: '',
     type: ''
   });
+  const [showAddResource, setShowAddResource] = useState(false);
+  const [newResource, setNewResource] = useState({
+    name: '',
+    max: 2,
+    resetOn: 'short'
+  });
   const [spellLevelFilter, setSpellLevelFilter] = useState('all');
   const [showAddSpell, setShowAddSpell] = useState(false);
   const [spellAbilityOpen, setSpellAbilityOpen] = useState(false);
@@ -1803,6 +1824,9 @@ function CharacterSheetTab({
   const spellAttackBonus = profBonus + spellAbilityMod;
   const currentSlots = activeChar.spellSlots || DEFAULT_SPELL_SLOTS;
   const spellsList = activeChar.spells || [];
+  const classResourcesList = Array.isArray(activeChar.classResources)
+    ? activeChar.classResources
+    : [];
 
   const creatureSize = activeChar.size || 'Средний';
   const sizeCarryMult =
@@ -1903,16 +1927,65 @@ function CharacterSheetTab({
     onUpdateChar({ attacks: (activeChar.attacks || []).filter((a) => a.id !== id) });
   };
 
+  const handleAddResource = (e) => {
+    e.preventDefault();
+    if (!newResource.name.trim()) return;
+    const maxVal = Math.max(1, Math.min(999, Number(newResource.max) || 1));
+    const created = {
+      id: 'res_' + Date.now().toString(),
+      name: newResource.name.trim(),
+      current: maxVal,
+      max: maxVal,
+      resetOn: newResource.resetOn || 'short'
+    };
+    onUpdateChar({ classResources: [...classResourcesList, created] });
+    setNewResource({ name: '', max: 2, resetOn: 'short' });
+    setShowAddResource(false);
+    showToast(`Ресурс «${created.name}» добавлен!`);
+  };
+
+  const handleUpdateResource = (resId, patch) => {
+    const updated = classResourcesList.map((r) => {
+      if (r.id !== resId) return r;
+      const next = { ...r, ...patch };
+      const maxNum = Math.max(1, Number(next.max) || 1);
+      next.max = maxNum;
+      next.current = Math.max(0, Math.min(maxNum, Number(next.current) ?? 0));
+      return next;
+    });
+    onUpdateChar({ classResources: updated });
+  };
+
+  const handleRemoveResource = (resId) => {
+    onUpdateChar({
+      classResources: classResourcesList.filter((r) => r.id !== resId)
+    });
+  };
+
   const handleLongRest = () => {
     const resetSlots = {};
     Object.keys(currentSlots).forEach((lvl) => {
       resetSlots[lvl] = { ...currentSlots[lvl], used: 0 };
     });
+    const restoredResources = classResourcesList.map((r) =>
+      r.resetOn === 'short' || r.resetOn === 'long'
+        ? { ...r, current: Math.max(1, Number(r.max) || 1) }
+        : r
+    );
+    const restoredCount = classResourcesList.filter(
+      (r) => (r.resetOn === 'short' || r.resetOn === 'long') && r.current < r.max
+    ).length;
+
     onUpdateChar({
       hpCurrent: activeChar.hpMax,
-      spellSlots: resetSlots
+      spellSlots: resetSlots,
+      classResources: restoredResources
     });
-    showToast('Долгий отдых завершён: хиты и ячейки заклинаний восстановлены!');
+    showToast(
+      restoredCount > 0
+        ? `Долгий отдых завершён: хиты, ячейки и ресурсы класса (${restoredCount}) восстановлены!`
+        : 'Долгий отдых завершён: хиты и ячейки заклинаний восстановлены!'
+    );
   };
 
   const handleShortRest = () => {
@@ -1927,12 +2000,31 @@ function CharacterSheetTab({
     const nextHp = Math.min(maxHp, curHp + healed);
     const actualHealed = nextHp - curHp;
 
+    const restoredShortResources = classResourcesList.map((r) =>
+      r.resetOn === 'short' ? { ...r, current: Math.max(1, Number(r.max) || 1) } : r
+    );
+    const restoredShortNames = classResourcesList
+      .filter((r) => r.resetOn === 'short' && r.current < r.max)
+      .map((r) => r.name);
+
+    const patch = { classResources: restoredShortResources };
     if (actualHealed > 0) {
-      onUpdateChar({ hpCurrent: nextHp });
+      patch.hpCurrent = nextHp;
+    }
+    onUpdateChar(patch);
+
+    if (actualHealed > 0) {
       onRoll(`Короткий отдых (кость хитов)`, `1d${dieSides}${formatMod(conMod)}`);
-      showToast(`Короткий отдых: восстановлено ${actualHealed} HP (${rolled} ${formatMod(conMod)}).`);
+    }
+
+    const resSuffix =
+      restoredShortNames.length > 0 ? ` Восстановлено: ${restoredShortNames.join(', ')}.` : '';
+    if (actualHealed > 0) {
+      showToast(
+        `Короткий отдых: +${actualHealed} HP (${rolled} ${formatMod(conMod)}).${resSuffix}`
+      );
     } else {
-      showToast('Короткий отдых завершён (хиты уже на максимуме).');
+      showToast(`Короткий отдых завершён.${resSuffix || ' Все доступные ресурсы уже полны.'}`);
     }
   };
 
@@ -2110,7 +2202,7 @@ function CharacterSheetTab({
         </div>
       )}
 
-      <div className="bg-slate-900 border border-amber-500/25 rounded-2xl p-4 sm:p-6 shadow-xl">
+      <div className="bg-slate-900 border border-amber-500/25 rounded-2xl p-4 sm:p-5 shadow-xl">
         <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
           <div className="relative group shrink-0">
             <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-950 border-2 border-amber-500/50 flex items-center justify-center overflow-hidden shadow-inner">
@@ -2250,7 +2342,7 @@ function CharacterSheetTab({
           <button
             onClick={handleShortRest}
             className="px-3.5 py-2 rounded-xl bg-teal-950/70 hover:bg-teal-900/80 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
-            title="Потратить кость хитов (1к + мод. ТЕЛ) и восстановить хиты"
+            title="Потратить кость хитов (1к + мод. ТЕЛ) и восстановить ресурсы короткого отдыха"
           >
             <Heart className="w-3.5 h-3.5 text-emerald-400" /> Короткий отдых
           </button>
@@ -2258,7 +2350,7 @@ function CharacterSheetTab({
           <button
             onClick={handleLongRest}
             className="px-3.5 py-2 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
-            title="Восстановить все хиты и ячейки заклинаний"
+            title="Восстановить все хиты, ячейки заклинаний и ресурсы класса"
           >
             <Moon className="w-3.5 h-3.5 text-amber-300" /> Долгий отдых
           </button>
@@ -3316,6 +3408,236 @@ function CharacterSheetTab({
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <Flame className="w-3.5 h-3.5 text-amber-400" /> Ресурсы Класса
+                </h3>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAddResource((prev) => !prev)}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 border border-amber-500/40 text-amber-300 font-bold text-[11px] flex items-center gap-1 transition-all"
+                >
+                  <Plus className="w-3 h-3" /> Добавить
+                </button>
+              </div>
+
+              {showAddResource && (
+                <form
+                  onSubmit={handleAddResource}
+                  className="bg-slate-950/90 border border-amber-500/40 rounded-xl p-2.5 space-y-2"
+                >
+                  <div className="flex flex-wrap gap-1">
+                    {CLASS_RESOURCE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        onClick={() =>
+                          setNewResource({
+                            name: preset.name,
+                            max: preset.max,
+                            resetOn: preset.resetOn
+                          })
+                        }
+                        className="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-[10px] text-slate-300 transition-colors"
+                      >
+                        {preset.name} ({preset.max})
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Название (Ярость, Очки Ки...)"
+                      value={newResource.name}
+                      onChange={(e) => setNewResource({ ...newResource, name: e.target.value })}
+                      className="sm:col-span-5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                    />
+                    <div className="sm:col-span-2 flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1">
+                      <span className="text-[10px] text-slate-400">Макс:</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={newResource.max}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setNewResource({
+                            ...newResource,
+                            max: raw === '' ? '' : Math.max(1, Math.min(999, parseInt(raw, 10)))
+                          });
+                        }}
+                        onBlur={() => {
+                          if (!newResource.max) setNewResource({ ...newResource, max: 1 });
+                        }}
+                        className="w-full bg-transparent text-xs font-mono font-bold text-amber-300 text-center focus:outline-none"
+                      />
+                    </div>
+                    <select
+                      value={newResource.resetOn}
+                      onChange={(e) => setNewResource({ ...newResource, resetOn: e.target.value })}
+                      className="sm:col-span-3 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                    >
+                      <option value="short">Короткий отдых</option>
+                      <option value="long">Долгий отдых</option>
+                      <option value="manual">Вручную</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="sm:col-span-2 py-1 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors"
+                    >
+                      Создать
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {classResourcesList.length === 0 ? (
+                <div className="text-center py-2.5 px-3 rounded-xl bg-slate-950/60 border border-dashed border-slate-800 text-[11px] text-slate-500">
+                  Нет счётчиков ресурсов. Нажмите «Добавить» для отслеживания Ярости, Ки или зарядов.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {classResourcesList.map((res) => {
+                    const cur = Math.max(0, Number(res.current) || 0);
+                    const max = Math.max(1, Number(res.max) || 1);
+                    const isShort = res.resetOn === 'short';
+                    const isLong = res.resetOn === 'long';
+                    const showPips = max <= 8;
+
+                    return (
+                      <div
+                        key={res.id}
+                        className="bg-slate-950/90 border border-slate-800 hover:border-amber-500/35 rounded-xl px-2.5 py-2 flex flex-col gap-1.5 transition-all"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-bold text-xs text-slate-100 truncate">
+                              {res.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const order = ['short', 'long', 'manual'];
+                                const nextMode =
+                                  order[(order.indexOf(res.resetOn || 'short') + 1) % order.length];
+                                handleUpdateResource(res.id, { resetOn: nextMode });
+                              }}
+                              title="Нажмите, чтобы сменить условие восстановления на отдыхе"
+                              className={`shrink-0 px-1.5 py-0.2 rounded border text-[9px] font-semibold transition-colors ${
+                                isShort
+                                  ? 'bg-teal-950/70 border-teal-500/40 text-teal-300'
+                                  : isLong
+                                  ? 'bg-indigo-950/70 border-indigo-500/40 text-indigo-300'
+                                  : 'bg-slate-900 border-slate-700 text-slate-400'
+                              }`}
+                            >
+                              {isShort ? '↻ Кор.' : isLong ? '☾ Долг.' : '• Ручн.'}
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveResource(res.id)}
+                            className="p-0.5 text-slate-600 hover:text-rose-400 transition-colors shrink-0"
+                            title="Удалить счётчик ресурса"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          {showPips ? (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {Array.from({ length: max }).map((_, idx) => {
+                                const filled = idx < cur;
+                                return (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => {
+                                      const nextCur = idx < cur ? idx : idx + 1;
+                                      handleUpdateResource(res.id, { current: nextCur });
+                                    }}
+                                    title={
+                                      filled
+                                        ? 'Заряд доступен (нажмите, чтобы потратить)'
+                                        : 'Заряд потрачен (нажмите, чтобы восстановить)'
+                                    }
+                                    className={`w-3.5 h-3.5 rounded-full border transition-all ${
+                                      filled
+                                        ? isShort
+                                          ? 'bg-teal-400 border-teal-200 shadow-sm shadow-teal-400/40'
+                                          : 'bg-amber-400 border-amber-200 shadow-sm shadow-amber-400/40'
+                                        : 'bg-slate-900 border-slate-600 hover:border-slate-400'
+                                    }`}
+                                  />
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateResource(res.id, { current: cur - 1 })}
+                                className="px-1.5 py-0.2 rounded bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-mono text-[11px] font-bold"
+                              >
+                                −1
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateResource(res.id, { current: cur + 1 })}
+                                className="px-1.5 py-0.2 rounded bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold"
+                              >
+                                +1
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="flex items-center gap-0.5 font-mono text-[11px] shrink-0">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={cur}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(/\D/g, '');
+                                handleUpdateResource(res.id, {
+                                  current: raw === '' ? 0 : parseInt(raw, 10)
+                                });
+                              }}
+                              className="w-8 py-0.2 rounded bg-slate-900 border border-slate-700 text-center font-bold text-amber-300 focus:outline-none focus:border-amber-500"
+                              title="Текущий запас"
+                            />
+                            <span className="text-slate-500">/</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={max}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(/\D/g, '');
+                                if (raw !== '') {
+                                  handleUpdateResource(res.id, {
+                                    max: Math.max(1, Math.min(999, parseInt(raw, 10)))
+                                  });
+                                }
+                              }}
+                              className="w-8 py-0.2 rounded bg-slate-900 border border-slate-700 text-center text-slate-300 focus:outline-none focus:border-amber-500"
+                              title="Максимум зарядов"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-5 space-y-3">
@@ -5000,6 +5322,29 @@ function LoreChronicleTab({
                             );
                           })}
                         </div>
+
+                        {(inspectedChar.classResources || []).length > 0 && (
+                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                              Ресурсы класса
+                            </span>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {inspectedChar.classResources.map((res) => (
+                                <div
+                                  key={res.id}
+                                  className="flex items-center justify-between text-xs bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2"
+                                >
+                                  <span className="font-semibold text-slate-200 truncate">
+                                    {res.name}
+                                  </span>
+                                  <span className="font-mono font-bold text-amber-300 shrink-0 ml-2">
+                                    {res.current ?? 0}/{res.max ?? 1}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {(inspectedChar.attacks || []).length > 0 && (
                           <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
