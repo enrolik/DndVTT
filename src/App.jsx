@@ -1325,7 +1325,7 @@ export default function App() {
       <header className="fixed top-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg shadow-slate-950/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-900/5 overflow-hidden flex items-center justify-center">
+            <div className="w-16 h-16 rounded-xl bg-slate-900/5 overflow-hidden flex items-center justify-center">
               <img src="/squadMain.png" alt="ULTIMA DRACONIS" className="w-full h-full object-cover" />
             </div>
             <div>
@@ -3137,103 +3137,128 @@ function CharacterSheetTab({
             </div>
 
             <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
-                    <Heart className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
-                      Пункты Здоровья (Хиты)
-                    </span>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={activeChar.hpCurrent ?? ''}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => {
-                          const raw = e.target.value.replace(/\D/g, '');
-                          onUpdateChar({ hpCurrent: raw === '' ? '' : parseInt(raw, 10) });
-                        }}
-                        onBlur={() => {
-                          if (activeChar.hpCurrent === '') onUpdateChar({ hpCurrent: 0 });
-                        }}
-                        className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-rose-500/40 text-lg font-extrabold text-rose-300 font-mono text-center focus:outline-none focus:border-rose-400"
-                        title="Текущие хиты"
-                      />
-                      <span className="text-slate-500 font-bold">/</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={activeChar.hpMax ?? ''}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => {
-                          const raw = e.target.value.replace(/\D/g, '');
-                          onUpdateChar({ hpMax: raw === '' ? '' : Math.max(1, parseInt(raw, 10)) });
-                        }}
-                        onBlur={() => {
-                          if (!activeChar.hpMax) onUpdateChar({ hpMax: 1 });
-                        }}
-                        className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-base font-bold text-slate-300 font-mono text-center focus:outline-none focus:border-amber-500"
-                        title="Максимум хитов"
-                      />
+              {(() => {
+                const curHpNum = Number(activeChar.hpCurrent) || 0;
+                const maxHpNum = Math.max(1, Number(activeChar.hpMax) || 1);
+                const hpRatio = Math.max(0, Math.min(1, curHpNum / maxHpNum));
+                const hpTheme =
+                  hpRatio > 0.66
+                    ? {
+                        iconWrap: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400',
+                        input: 'border-emerald-500/45 text-emerald-300 focus:border-emerald-400'
+                      }
+                    : hpRatio > 0.33
+                    ? {
+                        iconWrap: 'bg-amber-500/15 border-amber-500/35 text-amber-400',
+                        input: 'border-amber-500/45 text-amber-300 focus:border-amber-400'
+                      }
+                    : {
+                        iconWrap: 'bg-rose-500/15 border-rose-500/35 text-rose-400',
+                        input: 'border-rose-500/45 text-rose-300 focus:border-rose-400'
+                      };
+
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div
+                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${hpTheme.iconWrap}`}
+                      >
+                        <Heart className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+                          Пункты Здоровья (Хиты)
+                        </span>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={activeChar.hpCurrent ?? ''}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/\D/g, '');
+                              onUpdateChar({ hpCurrent: raw === '' ? '' : parseInt(raw, 10) });
+                            }}
+                            onBlur={() => {
+                              if (activeChar.hpCurrent === '') onUpdateChar({ hpCurrent: 0 });
+                            }}
+                            className={`w-16 px-2 py-0.5 rounded-lg bg-slate-950 border text-lg font-extrabold font-mono text-center focus:outline-none transition-colors ${hpTheme.input}`}
+                            title="Текущие хиты"
+                          />
+                          <span className="text-slate-500 font-bold">/</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={activeChar.hpMax ?? ''}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/\D/g, '');
+                              onUpdateChar({ hpMax: raw === '' ? '' : Math.max(1, parseInt(raw, 10)) });
+                            }}
+                            onBlur={() => {
+                              if (!activeChar.hpMax) onUpdateChar({ hpMax: 1 });
+                            }}
+                            className="w-16 px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-base font-bold text-slate-300 font-mono text-center focus:outline-none focus:border-amber-500"
+                            title="Максимум хитов"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pl-3 border-l border-slate-800">
+                        <span className="text-[11px] uppercase tracking-wider text-sky-400 block">
+                          Врем. хиты
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={activeChar.hpTemp ?? ''}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, '');
+                            onUpdateChar({ hpTemp: raw === '' ? '' : Math.max(0, parseInt(raw, 10)) });
+                          }}
+                          onBlur={() => {
+                            if (activeChar.hpTemp === '') onUpdateChar({ hpTemp: 0 });
+                          }}
+                          className="w-16 mt-0.5 px-2 py-0.5 rounded-lg bg-slate-950 border border-sky-500/40 text-base font-extrabold text-sky-300 font-mono text-center focus:outline-none focus:border-sky-400"
+                          title="Временные хиты (снимаются первыми при получении урона)"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {[-5, -1, +1, +5].map((delta) => (
+                        <button
+                          key={delta}
+                          onClick={() => {
+                            let curHp = activeChar.hpCurrent || 0;
+                            let tempHp = activeChar.hpTemp || 0;
+                            if (delta < 0) {
+                              let dmg = Math.abs(delta);
+                              if (tempHp > 0) {
+                                const absorbed = Math.min(tempHp, dmg);
+                                tempHp -= absorbed;
+                                dmg -= absorbed;
+                              }
+                              curHp = Math.max(0, curHp - dmg);
+                            } else {
+                              curHp = Math.min(activeChar.hpMax, curHp + delta);
+                            }
+                            onUpdateChar({ hpCurrent: curHp, hpTemp: tempHp });
+                          }}
+                          className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold border transition-all ${
+                            delta < 0
+                              ? 'bg-rose-950/60 border-rose-500/40 text-rose-300 hover:bg-rose-900/60'
+                              : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
+                          }`}
+                        >
+                          {delta > 0 ? `+${delta}` : delta}
+                        </button>
+                      ))}
                     </div>
                   </div>
-
-                  <div className="pl-3 border-l border-slate-800">
-                    <span className="text-[11px] uppercase tracking-wider text-sky-400 block">
-                      Врем. хиты
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={activeChar.hpTemp ?? ''}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/\D/g, '');
-                        onUpdateChar({ hpTemp: raw === '' ? '' : Math.max(0, parseInt(raw, 10)) });
-                      }}
-                      onBlur={() => {
-                        if (activeChar.hpTemp === '') onUpdateChar({ hpTemp: 0 });
-                      }}
-                      className="w-16 mt-0.5 px-2 py-0.5 rounded-lg bg-slate-950 border border-sky-500/40 text-base font-extrabold text-sky-300 font-mono text-center focus:outline-none focus:border-sky-400"
-                      title="Временные хиты (снимаются первыми при получении урона)"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  {[-5, -1, +1, +5].map((delta) => (
-                    <button
-                      key={delta}
-                      onClick={() => {
-                        let curHp = activeChar.hpCurrent || 0;
-                        let tempHp = activeChar.hpTemp || 0;
-                        if (delta < 0) {
-                          let dmg = Math.abs(delta);
-                          if (tempHp > 0) {
-                            const absorbed = Math.min(tempHp, dmg);
-                            tempHp -= absorbed;
-                            dmg -= absorbed;
-                          }
-                          curHp = Math.max(0, curHp - dmg);
-                        } else {
-                          curHp = Math.min(activeChar.hpMax, curHp + delta);
-                        }
-                        onUpdateChar({ hpCurrent: curHp, hpTemp: tempHp });
-                      }}
-                      className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold border transition-all ${
-                        delta < 0
-                          ? 'bg-rose-950/60 border-rose-500/40 text-rose-300 hover:bg-rose-900/60'
-                          : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
-                      }`}
-                    >
-                      {delta > 0 ? `+${delta}` : delta}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                );
+              })()}
 
               <div className="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
@@ -5860,6 +5885,7 @@ function VttBattleTab({
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [draggingTokenId, setDraggingTokenId] = useState(null);
+  const [dragOriginPos, setDragOriginPos] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [localTokenPos, setLocalTokenPos] = useState({});
 
@@ -6525,6 +6551,7 @@ function VttBattleTab({
     const worldPos = screenToWorld(clientX, clientY);
 
     setDraggingTokenId(token.id);
+    setDragOriginPos({ x: curPos.x, y: curPos.y });
     setDragOffset({ x: worldPos.x - curPos.x, y: worldPos.y - curPos.y });
   };
 
@@ -6679,6 +6706,7 @@ function VttBattleTab({
       const finalPos = localTokenPos[draggingTokenId];
       const id = draggingTokenId;
       setDraggingTokenId(null);
+      setDragOriginPos(null);
       if (finalPos) {
         await updateToken(id, { x: Math.round(finalPos.x), y: Math.round(finalPos.y) });
         setLocalTokenPos((prev) => {
@@ -7229,6 +7257,16 @@ function VttBattleTab({
               {tokens.map((t) => {
                 const pos = localTokenPos[t.id] || { x: t.x || 100, y: t.y || 100 };
                 const tokenPx = gs * (t.size || 1);
+                const isBeingDragged = draggingTokenId === t.id && Boolean(dragOriginPos);
+                const dragDistPx = isBeingDragged
+                  ? Math.hypot(pos.x - dragOriginPos.x, pos.y - dragOriginPos.y)
+                  : 0;
+                const dragFeet = isBeingDragged ? Math.round((dragDistPx / gs) * 5) : 0;
+                const heroSpeed =
+                  t.ownerId === user?.uid && t.type === 'player' && activeChar?.speed
+                    ? Number(activeChar.speed)
+                    : null;
+                const isOverSpeed = heroSpeed !== null && dragFeet > heroSpeed;
                 const hpPct = Math.max(0, Math.min(100, ((t.hpCurrent || 0) / (t.hpMax || 1)) * 100));
                 const isActiveTurn = sortedCombatants[roomData.activeTurnIndex || 0]?.id === t.id;
                 const canDrag = isRoomDM || t.ownerId === user?.uid;
@@ -7339,7 +7377,7 @@ function VttBattleTab({
                     </div>
 
                     {/* Компактные значки активных эффектов прямо под токеном */}
-                    {condList.length > 0 && (
+                    {condList.length > 0 && !isBeingDragged && (
                       <div className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-0.5 pointer-events-none z-10">
                         {condList.map((cid) => {
                           const meta = TOKEN_CONDITIONS.find((item) => item.id === cid);
@@ -7355,25 +7393,110 @@ function VttBattleTab({
                         })}
                       </div>
                     )}
+
+                    {/* Пройденная дистанция при перетаскивании токена */}
+                    {isBeingDragged && (
+                      <div
+                        className={`absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-lg border font-mono text-[11px] font-extrabold pointer-events-none shadow-lg z-30 ${
+                          isOverSpeed
+                            ? 'bg-rose-950/95 border-rose-500 text-rose-200'
+                            : 'bg-slate-950/95 border-sky-400 text-sky-200'
+                        }`}
+                      >
+                        {dragFeet} фт.
+                        {heroSpeed !== null && (
+                          <span className="opacity-75 font-normal"> / {heroSpeed}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
 
-              {activeRulerStart && activeRulerEnd && (
-                <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
-                  <line
-                    x1={activeRulerStart.x}
-                    y1={activeRulerStart.y}
-                    x2={activeRulerEnd.x}
-                    y2={activeRulerEnd.y}
-                    stroke="#f59e0b"
-                    strokeWidth="3"
-                    strokeDasharray="6 4"
-                  />
-                  <circle cx={activeRulerStart.x} cy={activeRulerStart.y} r="5" fill="#f59e0b" />
-                  <circle cx={activeRulerEnd.x} cy={activeRulerEnd.y} r="5" fill="#f59e0b" />
-                </svg>
-              )}
+              {/* Линия пути перетаскиваемого токена от исходной клетки */}
+              {draggingTokenId && dragOriginPos && (() => {
+                const draggedToken = tokens.find((item) => item.id === draggingTokenId);
+                if (!draggedToken) return null;
+                const curDragPos = localTokenPos[draggingTokenId] || dragOriginPos;
+                const half = (gs * (draggedToken.size || 1)) / 2;
+                const sx = dragOriginPos.x + half;
+                const sy = dragOriginPos.y + half;
+                const ex = curDragPos.x + half;
+                const ey = curDragPos.y + half;
+                const distPx = Math.hypot(ex - sx, ey - sy);
+                if (distPx < 2) return null;
+                const feet = Math.round((distPx / gs) * 5);
+                const heroSpeed =
+                  draggedToken.ownerId === user?.uid &&
+                  draggedToken.type === 'player' &&
+                  activeChar?.speed
+                    ? Number(activeChar.speed)
+                    : null;
+                const strokeCol = heroSpeed !== null && feet > heroSpeed ? '#f43f5e' : '#38bdf8';
+
+                return (
+                  <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
+                    <line
+                      x1={sx}
+                      y1={sy}
+                      x2={ex}
+                      y2={ey}
+                      stroke={strokeCol}
+                      strokeWidth="3"
+                      strokeDasharray="6 4"
+                    />
+                    <circle cx={sx} cy={sy} r="5" fill={strokeCol} />
+                  </svg>
+                );
+              })()}
+
+              {activeRulerStart && activeRulerEnd && (() => {
+                const rulerDist = getRulerDistance();
+                const midX = (activeRulerStart.x + activeRulerEnd.x) / 2;
+                const midY = (activeRulerStart.y + activeRulerEnd.y) / 2;
+                const labelText = rulerDist ? `${rulerDist.feet} фт. (${rulerDist.cells} кл.)` : '0 фт.';
+                const badgeW = Math.max(94, labelText.length * 7 + 16);
+
+                return (
+                  <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
+                    <line
+                      x1={activeRulerStart.x}
+                      y1={activeRulerStart.y}
+                      x2={activeRulerEnd.x}
+                      y2={activeRulerEnd.y}
+                      stroke="#f59e0b"
+                      strokeWidth="3"
+                      strokeDasharray="6 4"
+                    />
+                    <circle cx={activeRulerStart.x} cy={activeRulerStart.y} r="5" fill="#f59e0b" />
+                    <circle cx={activeRulerEnd.x} cy={activeRulerEnd.y} r="5" fill="#f59e0b" />
+                    <g transform={`translate(${midX}, ${midY})`}>
+                      <rect
+                        x={-badgeW / 2}
+                        y="-13"
+                        width={badgeW}
+                        height="24"
+                        rx="7"
+                        fill="#0f172a"
+                        fillOpacity="0.95"
+                        stroke="#f59e0b"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x="0"
+                        y="3"
+                        textAnchor="middle"
+                        fill="#fcd34d"
+                        fontSize="11"
+                        fontWeight="bold"
+                        fontFamily="monospace"
+                      >
+                        {labelText}
+                      </text>
+                    </g>
+                  </svg>
+                );
+              })()}
             </div>
 
             {localWeatherEnabled && (
