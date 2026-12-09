@@ -1050,7 +1050,7 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-200 flex flex-col items-center justify-center p-4">
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center animate-pulse shadow-lg shadow-amber-500/20 mb-3">
           <Dices className="w-6 h-6 text-slate-950 stroke-[2.5]" />
         </div>
@@ -1063,10 +1063,10 @@ export default function App() {
 
   if (!gateAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 relative overflow-hidden flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 relative overflow-hidden flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(245,158,11,0.14),_transparent_55%),radial-gradient(circle_at_bottom_right,_rgba(168,85,247,0.12),_transparent_50%)] pointer-events-none" />
 
-        <div className="relative z-10 w-full max-w-md bg-slate-900/95 backdrop-blur-xl border border-amber-500/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="relative z-10 w-full max-w-md bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
               <Dices className="w-7 h-7 text-slate-950 stroke-[2.5]" />
@@ -1110,7 +1110,7 @@ export default function App() {
             ) : (
               <form
                 onSubmit={handleGoogleFallbackSubmit}
-                className="p-4 rounded-2xl bg-slate-950 border border-sky-500/40 space-y-3"
+                className="p-4 rounded-2xl bg-slate-950/35 border border-sky-500/40 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
@@ -1157,7 +1157,7 @@ export default function App() {
           <div className="relative flex items-center justify-center">
             <div className="border-t border-slate-800 w-full" />
             <span className="bg-slate-900 px-3 text-[11px] uppercase tracking-wider text-slate-500 shrink-0">
-              или по почте и паролю
+              или 
             </span>
             <div className="border-t border-slate-800 w-full" />
           </div>
@@ -1271,7 +1271,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-t from-slate-950 to-slate-900 text-slate-100 flex flex-col">
       <header className="fixed top-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-amber-500/20 shadow-lg shadow-slate-950/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -1455,7 +1455,6 @@ export default function App() {
             activeWorldId={activeWorldId}
             setActiveWorldId={setActiveWorldId}
             loreEntries={loreEntries}
-            allRoomsList={allRoomsList}
             showToast={showToast}
           />
         )}
@@ -3784,7 +3783,6 @@ function LoreChronicleTab({
   activeWorldId,
   setActiveWorldId,
   loreEntries,
-  allRoomsList = [],
   showToast
 }) {
   const isDM = profile.role === 'dm';
@@ -4007,16 +4005,19 @@ function LoreChronicleTab({
   };
 
   const loadPartyPlayerSheets = async () => {
-    if (!user || !isDM) return;
+    if (!user || !isDM || !activeWorld) return;
     setPartyRosterLoading(true);
     try {
       const candidateMemberIds = new Set();
-      (allRoomsList || []).forEach((room) => {
-        Object.values(room.members || {}).forEach((m) => {
-          if (m?.uid && m.uid !== effectiveUid && m.uid !== user.uid && m.role !== 'dm') {
-            candidateMemberIds.add(m.uid);
-          }
-        });
+      (activeWorld.memberIds || []).forEach((memberUid) => {
+        if (
+          memberUid &&
+          memberUid !== effectiveUid &&
+          memberUid !== user.uid &&
+          memberUid !== activeWorld.hostId
+        ) {
+          candidateMemberIds.add(memberUid);
+        }
       });
 
       const foundChars = [];
@@ -4066,10 +4067,10 @@ function LoreChronicleTab({
   };
 
   useEffect(() => {
-    if (partyRosterOpen && isDM) {
+    if (partyRosterOpen && isDM && activeWorld) {
       loadPartyPlayerSheets();
     }
-  }, [partyRosterOpen, isDM, allRoomsList.length]);
+  }, [partyRosterOpen, isDM, activeWorld?.id, (activeWorld?.memberIds || []).length]);
 
   const inspectedChar =
     partyCharactersList.find((c) => c.id === inspectedCharId) || partyCharactersList[0] || null;
@@ -4776,10 +4777,10 @@ function LoreChronicleTab({
               <div className="p-14 text-center space-y-2">
                 <Users className="w-10 h-10 text-slate-700 mx-auto" />
                 <p className="text-sm font-semibold text-slate-400">
-                  Листы других игроков пока не найдены
+                  В этом мире пока нет листов других игроков
                 </p>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Убедитесь, что игроки подключились к вашему лобби боевого стола хотя бы один раз и создали лист персонажа.
+                  Передайте игрокам код мира ({activeWorld.code || activeWorld.id}), чтобы они присоединились к хронике — после этого их листы персонажей сразу появятся здесь.
                 </p>
               </div>
             ) : (
@@ -6322,6 +6323,12 @@ function VttBattleTab({
     await updateRoomSettings({ activeTurnIndex: nextIdx, round: nextRound });
   };
 
+  const resetCombatRounds = async () => {
+    if (!isRoomDM) return;
+    await updateRoomSettings({ activeTurnIndex: 0, round: 1 });
+    showToast('Раунды и порядок хода сброшены (Раунд 1).');
+  };
+
   const screenToWorld = (clientX, clientY) => {
     if (!viewportRef.current) return { x: 0, y: 0 };
     const rect = viewportRef.current.getBoundingClientRect();
@@ -7484,17 +7491,32 @@ function VttBattleTab({
             </div>
 
             <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 space-y-3 shadow-2xl">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                   Порядок боя • Раунд {roomData.round || 1}
                 </h3>
-                {isDmModeActive && sortedCombatants.length > 0 && (
-                  <button
-                    onClick={nextTurn}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1"
-                  >
-                    <span>След. ход</span> <SkipForward className="w-3.5 h-3.5" />
-                  </button>
+                {isDmModeActive && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {((roomData.round || 1) > 1 || (roomData.activeTurnIndex || 0) > 0) && (
+                      <button
+                        type="button"
+                        onClick={resetCombatRounds}
+                        className="p-1.5 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-amber-300 transition-colors"
+                        title="Обнулить раунды (вернуть к 1-му раунду)"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {sortedCombatants.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={nextTurn}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1"
+                      >
+                        <span>След. ход</span> <SkipForward className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
