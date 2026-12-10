@@ -5318,7 +5318,7 @@ function LoreChronicleTab({
 
                 {inspectedChar && (
                   <div className="lg:col-span-8 flex flex-col min-h-0 overflow-hidden">
-                    <div className="shrink-0 p-5 pb-4 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 z-10">
+                    <div className="shrink-0 p-5 pb-4 bg-slate-900/5 backdrop-blur-md border-b border-slate-800 z-10">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3.5">
                           <div className="w-14 h-14 rounded-2xl bg-slate-950/5 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
@@ -5336,7 +5336,7 @@ function LoreChronicleTab({
                             <h4 className="text-xl font-extrabold text-amber-300">
                               {inspectedChar.name || 'Безымянный'}
                             </h4>
-                            <p className="text-xs text-slate-300">
+                            <p className="text-xs text-slate-200">
                               {inspectedChar.race} • {inspectedChar.className} • Уровень{' '}
                               {inspectedChar.level || 1} • Игрок: {inspectedChar.ownerName}
                             </p>
@@ -5371,13 +5371,13 @@ function LoreChronicleTab({
                         <div className="space-y-4">
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                             <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                              <span className="text-[10px] uppercase text-slate-400 block">КД</span>
+                              <span className="text-[10px] uppercase text-slate-200 block">КД</span>
                               <span className="text-lg font-extrabold font-mono text-sky-300">
                                 {inspectedChar.ac ?? 10}
                               </span>
                             </div>
                             <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                              <span className="text-[10px] uppercase text-slate-400 block">Хиты</span>
+                              <span className="text-[10px] uppercase text-slate-200 block">Хиты</span>
                               <span className="text-lg font-extrabold font-mono text-rose-300">
                                 {inspectedChar.hpCurrent ?? 0}/{inspectedChar.hpMax ?? 0}
                                 {(inspectedChar.hpTemp || 0) > 0 && (
@@ -5386,13 +5386,13 @@ function LoreChronicleTab({
                               </span>
                             </div>
                             <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                              <span className="text-[10px] uppercase text-slate-400 block">Скорость</span>
+                              <span className="text-[10px] uppercase text-slate-200 block">Скорость</span>
                               <span className="text-lg font-extrabold font-mono text-emerald-300">
                                 {inspectedChar.speed ?? 30} фт.
                               </span>
                             </div>
                             <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                              <span className="text-[10px] uppercase text-slate-400 block">Мастерство</span>
+                              <span className="text-[10px] uppercase text-slate-200 block">Мастерство</span>
                               <span className="text-lg font-extrabold font-mono text-amber-400">
                                 {formatMod(getProficiencyBonus(inspectedChar.level))}
                               </span>
@@ -5408,7 +5408,7 @@ function LoreChronicleTab({
                                   key={ab.key}
                                   className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center"
                                 >
-                                  <span className="text-[10px] font-bold text-slate-400 block">
+                                  <span className="text-[10px] font-bold text-slate-200 block">
                                     {ab.short}
                                   </span>
                                   <span className="text-lg font-extrabold font-mono text-amber-400 block">
@@ -5452,11 +5452,11 @@ function LoreChronicleTab({
                                 {inspectedChar.attacks.map((atk) => (
                                   <div
                                     key={atk.id}
-                                    className="flex items-center justify-between text-xs bg-slate-900/5 backdrop-blur-xl border border-amber-200/35/80 rounded-lg px-3 py-2"
+                                    className="flex items-center justify-between text-xs bg-slate-900/5 backdrop-blur-xl border border-slate-900/35 rounded-lg px-3 py-2"
                                   >
                                     <div>
                                       <span className="font-bold text-slate-200">{atk.name}</span>{' '}
-                                      <span className="text-[11px] text-slate-500">({atk.type})</span>
+                                      <span className="text-[11px] text-slate-300">({atk.type})</span>
                                     </div>
                                     <div className="font-mono text-xs">
                                       <span className="text-amber-300 font-bold mr-2">{atk.bonus}</span>
