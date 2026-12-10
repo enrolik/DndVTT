@@ -5225,7 +5225,7 @@ function LoreChronicleTab({
 
       {isDM && partyRosterOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl my-auto">
+          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl max-w-5xl w-full h-[700px] flex flex-col overflow-hidden shadow-2xl my-auto">
             <div className="px-5 py-4 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
