@@ -5321,7 +5321,7 @@ function LoreChronicleTab({
 
                 {inspectedChar && (
                   <div className="lg:col-span-8 flex flex-col min-h-0 overflow-hidden">
-                    <div className="shrink-0 p-5 pb-4 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 space-y-4 z-10">
+                    <div className="shrink-0 p-5 pb-4 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 z-10">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3.5">
                           <div className="w-14 h-14 rounded-2xl bg-slate-950 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
@@ -5367,41 +5367,41 @@ function LoreChronicleTab({
                           ))}
                         </div>
                       </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                          <span className="text-[10px] uppercase text-slate-400 block">КД</span>
-                          <span className="text-lg font-extrabold font-mono text-sky-300">
-                            {inspectedChar.ac ?? 10}
-                          </span>
-                        </div>
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                          <span className="text-[10px] uppercase text-slate-400 block">Хиты</span>
-                          <span className="text-lg font-extrabold font-mono text-rose-300">
-                            {inspectedChar.hpCurrent ?? 0}/{inspectedChar.hpMax ?? 0}
-                            {(inspectedChar.hpTemp || 0) > 0 && (
-                              <span className="text-xs text-sky-400 ml-1">+{inspectedChar.hpTemp}</span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                          <span className="text-[10px] uppercase text-slate-400 block">Скорость</span>
-                          <span className="text-lg font-extrabold font-mono text-emerald-300">
-                            {inspectedChar.speed ?? 30} фт.
-                          </span>
-                        </div>
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                          <span className="text-[10px] uppercase text-slate-400 block">Мастерство</span>
-                          <span className="text-lg font-extrabold font-mono text-amber-400">
-                            {formatMod(getProficiencyBonus(inspectedChar.level))}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
                     <div className="flex-1 p-5 space-y-5 overflow-y-auto">
                       {inspectedSubTab === 'main' && (
                         <div className="space-y-4">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                              <span className="text-[10px] uppercase text-slate-400 block">КД</span>
+                              <span className="text-lg font-extrabold font-mono text-sky-300">
+                                {inspectedChar.ac ?? 10}
+                              </span>
+                            </div>
+                            <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                              <span className="text-[10px] uppercase text-slate-400 block">Хиты</span>
+                              <span className="text-lg font-extrabold font-mono text-rose-300">
+                                {inspectedChar.hpCurrent ?? 0}/{inspectedChar.hpMax ?? 0}
+                                {(inspectedChar.hpTemp || 0) > 0 && (
+                                  <span className="text-xs text-sky-400 ml-1">+{inspectedChar.hpTemp}</span>
+                                )}
+                              </span>
+                            </div>
+                            <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                              <span className="text-[10px] uppercase text-slate-400 block">Скорость</span>
+                              <span className="text-lg font-extrabold font-mono text-emerald-300">
+                                {inspectedChar.speed ?? 30} фт.
+                              </span>
+                            </div>
+                            <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                              <span className="text-[10px] uppercase text-slate-400 block">Мастерство</span>
+                              <span className="text-lg font-extrabold font-mono text-amber-400">
+                                {formatMod(getProficiencyBonus(inspectedChar.level))}
+                              </span>
+                            </div>
+                          </div>
+
                           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                             {ABILITIES.map((ab) => {
                               const score = inspectedChar.stats?.[ab.key] ?? 10;
