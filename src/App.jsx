@@ -5225,22 +5225,19 @@ function LoreChronicleTab({
 
       {isDM && partyRosterOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl max-w-5xl w-full h-[700px] flex flex-col overflow-hidden shadow-2xl my-auto">
+          <div className="bg-slate-950/10 border border-orange-200/40 rounded-3xl max-w-5xl w-full h-[700px] flex flex-col overflow-hidden shadow-2xl my-auto">
             <div className="px-5 py-4 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                <div className="w-9 h-9 rounded-xl bg-orange-200/20 border border-orange-200/40 flex items-center justify-center text-orange-200">
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-amber-300 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-orange-200 flex items-center gap-2">
                     Листы персонажей игроков
-                    <span className="px-2 py-0.5 rounded-md bg-purple-950 border border-purple-500/40 text-purple-300 text-[10px] font-mono uppercase">
+                    <span className="px-2 py-0.5 rounded-md bg-orange-200 border border-orange-200/40 text-orange-200 text-[10px] font-mono uppercase">
                       Только чтение
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-400">
-                    Просмотр характеристик, навыков, снаряжения и заклинаний участников без риска изменить лист
-                  </p>
                 </div>
               </div>
 
@@ -5279,7 +5276,7 @@ function LoreChronicleTab({
               </div>
             ) : (
               <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
-                <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-800 p-3.5 space-y-2 overflow-y-auto bg-slate-950/50">
+                <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-800 p-3.5 space-y-2 overflow-y-auto bg-slate-950/5">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
                     Персонажи ({partyCharactersList.length})
                   </div>
@@ -5296,7 +5293,7 @@ function LoreChronicleTab({
                             : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-300'
                         }`}
                       >
-                        <div className="w-10 h-10 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-slate-950/20 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
                           {c.avatar ? (
                             <img src={c.avatar} alt={c.name} className="w-full h-full object-cover" />
                           ) : (
