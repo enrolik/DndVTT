@@ -224,6 +224,8 @@ const DEFAULT_CHARACTER = {
   stats: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 },
   saveProfs: { str: true, dex: false, con: true, int: false, wis: false, cha: false },
   skillProfs: { athletics: true, intimidation: true, perception: true },
+  armorProfs: { light: false, medium: false, heavy: false, shields: false },
+  weaponProfs: { simple: false, martial: false },
   attacks: [
     { id: '1', name: 'Длинный меч', bonus: '+5', damage: '1d8+3', type: 'Рубящий' },
     { id: '2', name: 'Длинный лук', bonus: '+4', damage: '1d8+2', type: 'Колющий' }
@@ -1023,6 +1025,7 @@ export default function App() {
 
     const entry = {
       id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+      ownerId: user?.uid || '',
       roller: rollerName,
       label: isDmRoll ? `[Скрыто] ${label}` : label,
       formula: parsed ? parsed.formula : spellMeta ? `${spellMeta.level} кр.` : '',
@@ -1088,6 +1091,7 @@ export default function App() {
 
     const entry = {
       id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+      ownerId: user?.uid || '',
       roller: rollerName,
       label: isDmRoll ? `[Скрыто] Быстрый бросок: ${formulaLabel}` : `Быстрый бросок: ${formulaLabel}`,
       formula: formulaLabel,
@@ -2833,19 +2837,6 @@ function CharacterSheetTab({
             <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-4 space-y-3">
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-sky-400 block mb-1.5">
-                  Прочие владения (Доспехи, Оружие, Инструменты)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Владение инструментами кузнеца, воровскими инструментами, щитами..."
-                  value={activeChar.otherProficiencies || ''}
-                  onChange={(e) => onUpdateChar({ otherProficiencies: e.target.value })}
-                  className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-sky-400 block mb-1.5">
                   Языки
                 </label>
                 <input
@@ -3101,6 +3092,112 @@ function CharacterSheetTab({
                       {highJumpStanding} фт.
                     </span>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-slate-900/5 backdrop-blur-xl border border-amber-200/35 rounded-2xl p-2.5 space-y-2 shadow-md">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-400">
+                  <Shield className="w-3 h-3 shrink-0" />
+                  <span>Владения Доспехами</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+                  {[
+                    { key: 'light', label: 'Лёгкие' },
+                    { key: 'medium', label: 'Средние' },
+                    { key: 'heavy', label: 'Тяжёлые' },
+                    { key: 'shields', label: 'Щиты' }
+                  ].map((item) => {
+                    const active = Boolean(activeChar.armorProfs?.[item.key]);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() =>
+                          onUpdateChar({
+                            armorProfs: {
+                              ...(activeChar.armorProfs || {}),
+                              [item.key]: !active
+                            }
+                          })
+                        }
+                        className={`px-2 py-1 rounded-lg border flex items-center gap-1.5 text-left transition-all ${
+                          active
+                            ? 'bg-amber-950/35 border-amber-500/50 text-amber-200 shadow-sm shadow-amber-500/10'
+                            : 'bg-slate-950/90 border-slate-800/90 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-all ${
+                            active
+                              ? 'bg-amber-500 border-amber-300 text-slate-950 shadow-sm shadow-amber-500/40'
+                              : 'bg-slate-900 border-slate-700 text-slate-600'
+                          }`}
+                        >
+                          <Shield className="w-2.5 h-2.5" />
+                        </div>
+                        <span
+                          className={`text-[11px] font-semibold truncate ${
+                            active ? 'text-amber-300' : ''
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-400">
+                  <Sword className="w-3 h-3 shrink-0" />
+                  <span>Владение оружием</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {[
+                    { key: 'simple', label: 'Простое' },
+                    { key: 'martial', label: 'Воинское' }
+                  ].map((item) => {
+                    const active = Boolean(activeChar.weaponProfs?.[item.key]);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() =>
+                          onUpdateChar({
+                            weaponProfs: {
+                              ...(activeChar.weaponProfs || {}),
+                              [item.key]: !active
+                            }
+                          })
+                        }
+                        className={`px-2 py-1 rounded-lg border flex items-center gap-1.5 text-left transition-all ${
+                          active
+                            ? 'bg-amber-950/35 border-amber-500/50 text-amber-200 shadow-sm shadow-amber-500/10'
+                            : 'bg-slate-950/90 border-slate-800/90 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-all ${
+                            active
+                              ? 'bg-amber-500 border-amber-300 text-slate-950 shadow-sm shadow-amber-500/40'
+                              : 'bg-slate-900 border-slate-700 text-slate-600'
+                          }`}
+                        >
+                          <Sword className="w-2.5 h-2.5" />
+                        </div>
+                        <span
+                          className={`text-[11px] font-semibold truncate ${
+                            active ? 'text-amber-300' : ''
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -5836,8 +5933,8 @@ function VttBattleTab({
   onRoll,
   showToast
 }) {
-  const isRoomDM = Boolean(user?.uid && roomData?.hostId && roomData.hostId === user.uid);
-  const isDmModeActive = isRoomDM && profile.role === 'dm';
+  const isRoomHost = Boolean(user?.uid && roomData?.hostId && roomData.hostId === user.uid);
+  const isDmModeActive = isRoomHost;
   const canCreateRoom = profile.role === 'dm';
 
   const [pan, setPan] = useState({ x: 40, y: 40 });
@@ -6435,7 +6532,7 @@ function VttBattleTab({
     }
 
     const targetRoom = snap.data();
-    const isHost = targetRoom.hostId === user.uid || profile.role === 'dm';
+    const isHost = targetRoom.hostId === user.uid;
 
     await updateDoc(roomRef, {
       [`members.${user.uid}`]: {
@@ -6519,12 +6616,13 @@ function VttBattleTab({
   };
 
   const updateRoomSettings = async (patch) => {
-    if (!user || !roomCode || !isRoomDM) return;
+    if (!user || !roomCode || !isRoomHost) return;
     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', roomCode);
     await updateDoc(roomRef, patch);
   };
 
   const applyMapToRoom = async (mapImageUrl, mapId = '', title = '') => {
+    if (!isRoomHost) return;
     await updateRoomSettings({
       mapImage: mapImageUrl || '',
       activeMapId: mapId || ''
@@ -6535,7 +6633,7 @@ function VttBattleTab({
   };
 
   const saveMapToLibrary = async (imageUrl, customTitle = '') => {
-    if (!isRoomDM || !imageUrl?.trim()) return;
+    if (!isRoomHost || !imageUrl?.trim()) return;
     const existingMaps = Array.isArray(roomData?.maps) ? roomData.maps : [];
     const cleanTitle =
       customTitle.trim() || newMapTitle.trim() || `Карта #${existingMaps.length + 1}`;
@@ -6555,12 +6653,12 @@ function VttBattleTab({
   };
 
   const handleSelectSavedMap = async (mapItem) => {
-    if (!isRoomDM || !mapItem) return;
+    if (!isRoomHost || !mapItem) return;
     await applyMapToRoom(mapItem.image, mapItem.id, mapItem.title);
   };
 
   const handleDeleteSavedMap = async (mapId) => {
-    if (!isRoomDM) return;
+    if (!isRoomHost) return;
     const existingMaps = Array.isArray(roomData?.maps) ? roomData.maps : [];
     const nextMaps = existingMaps.filter((m) => m.id !== mapId);
     const patch = { maps: nextMaps };
@@ -6574,7 +6672,7 @@ function VttBattleTab({
   };
 
   const handleMapFileUpload = (e) => {
-    if (!isRoomDM) return;
+    if (!isRoomHost) return;
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -6609,7 +6707,7 @@ function VttBattleTab({
 
   const handleAddEnemyToken = async (e) => {
     e.preventDefault();
-    if (!user || !roomCode || !isRoomDM || !enemyForm.name.trim()) return;
+    if (!user || !roomCode || !isRoomHost || !enemyForm.name.trim()) return;
     const tokensCol = collection(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${roomCode}`);
     await addDoc(tokensCol, {
       ownerId: user.uid,
@@ -6685,7 +6783,7 @@ function VttBattleTab({
   };
 
   const handleClearAllDrawings = async () => {
-    if (!isRoomDM) return;
+    if (!isRoomHost) return;
     setSelectedDrawingId(null);
     await saveDrawingsToRoom([]);
     showToast('Все рисунки на карте очищены Мастером.');
@@ -6696,7 +6794,7 @@ function VttBattleTab({
     if (current.length === 0) return;
 
     let idxToRemove = -1;
-    if (isRoomDM) {
+    if (isRoomHost) {
       idxToRemove = current.length - 1;
     } else {
       for (let i = current.length - 1; i >= 0; i--) {
@@ -6725,7 +6823,7 @@ function VttBattleTab({
     const current = roomData?.drawings || [];
     const target = current.find((d) => d.id === drawingId);
     if (!target) return;
-    if (!isRoomDM && target.ownerId !== user?.uid) return;
+    if (!isRoomHost && target.ownerId !== user?.uid) return;
     if (selectedDrawingId === drawingId) setSelectedDrawingId(null);
     await saveDrawingsToRoom(current.filter((d) => d.id !== drawingId));
   };
@@ -6734,13 +6832,14 @@ function VttBattleTab({
     if (!user || !roomCode) return;
     const target = tokens.find((t) => t.id === tokenId);
     if (!target) return;
-    if (!isRoomDM && target.ownerId !== user?.uid) return;
+    if (!isRoomHost && target.ownerId !== user.uid) return;
 
     const safePatch = { ...patch };
-    if (!isRoomDM) {
+    if (!isRoomHost) {
       delete safePatch.size;
       delete safePatch.ownerId;
       delete safePatch.type;
+      delete safePatch.hideStats;
     }
 
     const tokenRef = doc(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${roomCode}`, tokenId);
@@ -6748,13 +6847,13 @@ function VttBattleTab({
   };
 
   const deleteToken = async (tokenId) => {
-    if (!user || !roomCode || !isRoomDM) return;
+    if (!user || !roomCode || !isRoomHost) return;
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `vtt_tokens_${roomCode}`, tokenId));
   };
 
   const toggleTokenCondition = async (token, conditionId) => {
     if (!user || !roomCode || !token) return;
-    if (!isRoomDM && token.ownerId !== user.uid) return;
+    if (!isRoomHost && token.ownerId !== user.uid) return;
     const current = Array.isArray(token.conditions) ? token.conditions : [];
     const exists = current.includes(conditionId);
     const next = exists
@@ -6764,7 +6863,7 @@ function VttBattleTab({
   };
 
   const handleCloseRoom = async () => {
-    if (!user || !roomCode || !isRoomDM) return;
+    if (!user || !roomCode || !isRoomHost) return;
     const code = roomCode;
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'vtt_rooms', code));
     const nextSaved = (profile.savedRooms || []).filter((c) => c !== code);
@@ -6779,7 +6878,7 @@ function VttBattleTab({
   const sortedCombatants = [...tokens].sort((a, b) => (b.initiative || 0) - (a.initiative || 0));
 
   const nextTurn = async () => {
-    if (!isRoomDM || sortedCombatants.length === 0) return;
+    if (!isRoomHost || sortedCombatants.length === 0) return;
     const curIdx = roomData?.activeTurnIndex || 0;
     let nextIdx = curIdx + 1;
     let nextRound = roomData?.round || 1;
@@ -6791,7 +6890,7 @@ function VttBattleTab({
   };
 
   const resetCombatRounds = async () => {
-    if (!isRoomDM) return;
+    if (!isRoomHost) return;
     await updateRoomSettings({ activeTurnIndex: 0, round: 1 });
     showToast('Раунды и порядок хода сброшены (Раунд 1).');
   };
@@ -6896,7 +6995,7 @@ function VttBattleTab({
     }
 
     if (tool !== 'move') return;
-    if (!isRoomDM && token.ownerId !== user?.uid) {
+    if (!isRoomHost && token.ownerId !== user?.uid) {
       showToast('Вы можете перемещать только своего персонажа.');
       return;
     }
@@ -6910,7 +7009,7 @@ function VttBattleTab({
   const handlePointerDownDrawing = (e, drawing, mode = 'move') => {
     e.stopPropagation();
     if (tool !== 'move') return;
-    if (!isRoomDM && drawing.ownerId !== user?.uid) {
+    if (!isRoomHost && drawing.ownerId !== user?.uid) {
       showToast('Вы можете изменять только свои рисунки.');
       return;
     }
@@ -7103,7 +7202,7 @@ function VttBattleTab({
     const distPx = Math.hypot(dx, dy);
     const distFeet = Math.round((distPx / gs) * 5);
     const color = d.color || '#f97316';
-    const canEdit = !isPreview && tool === 'move' && (isRoomDM || d.ownerId === user?.uid);
+    const canEdit = !isPreview && tool === 'move' && (isRoomHost || d.ownerId === user?.uid);
     const isSelected = !isPreview && selectedDrawingId === d.id && canEdit;
 
     let handleX = ex;
@@ -7531,7 +7630,7 @@ function VttBattleTab({
     myOwnedTokens[0] ||
     null;
   const isViewerBlinded =
-    !isRoomDM &&
+    !isRoomHost &&
     Boolean(myPrimaryToken && Array.isArray(myPrimaryToken.conditions) && myPrimaryToken.conditions.includes('blinded'));
 
   return (
@@ -7578,7 +7677,7 @@ function VttBattleTab({
                 />
               ) : (
                 <div className="w-[1400px] h-[1000px] bg-slate-900/60 border border-dashed border-slate-700 flex items-center justify-center text-slate-600 text-sm">
-                  {isRoomDM
+                  {isRoomHost
                     ? 'Загрузите карту в панели настроек ниже'
                     : 'Ожидание загрузки карты Мастером...'}
                 </div>
@@ -7641,9 +7740,9 @@ function VttBattleTab({
                 const isOverSpeed = heroSpeed !== null && dragFeet > heroSpeed;
                 const hpPct = Math.max(0, Math.min(100, ((t.hpCurrent || 0) / (t.hpMax || 1)) * 100));
                 const isActiveTurn = sortedCombatants[roomData.activeTurnIndex || 0]?.id === t.id;
-                const canDrag = isRoomDM || t.ownerId === user?.uid;
+                const canDrag = isRoomHost || t.ownerId === user?.uid;
                 const isStatsHiddenForPlayer =
-                  !isRoomDM && t.type === 'enemy' && (t.hideStats ?? true);
+                  !isRoomHost && t.type === 'enemy' && (t.hideStats ?? true);
 
                 const condList = Array.isArray(t.conditions) ? t.conditions : [];
                 const isBlinded = condList.includes('blinded');
@@ -7654,7 +7753,7 @@ function VttBattleTab({
                 const isInvisible = condList.includes('invisible');
 
                 // Невидимость D&D 5e: вражеский невидимый токен полностью скрыт от игроков
-                if (!isRoomDM && t.type === 'enemy' && isInvisible) {
+                if (!isRoomHost && t.type === 'enemy' && isInvisible) {
                   return null;
                 }
 
@@ -7977,7 +8076,7 @@ function VttBattleTab({
                   >
                     Очистить мои
                   </button>
-                  {isRoomDM && (
+                  {isRoomHost && (
                     <button
                       onClick={handleClearAllDrawings}
                       className="px-2.5 py-1 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-[11px] text-rose-300"
@@ -8135,9 +8234,9 @@ function VttBattleTab({
                   </button>
                   <button
                     type="button"
-                    onClick={isRoomDM ? handleCloseRoom : handleLeaveLobbyPermanently}
+                    onClick={isRoomHost ? handleCloseRoom : handleLeaveLobbyPermanently}
                     className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 transition-colors"
-                    title={isRoomDM ? 'Закрыть лобби для всех' : 'Выйти из комнаты'}
+                    title={isRoomHost ? 'Закрыть лобби для всех' : 'Выйти из комнаты'}
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -8203,13 +8302,13 @@ function VttBattleTab({
                   {sortedCombatants.map((c, idx) => {
                     const isTurn = (roomData.activeTurnIndex || 0) === idx;
                     const isEnemy = c.type === 'enemy';
-                    const hideStats = !isRoomDM && isEnemy && (c.hideStats ?? true);
-                    const canEditToken = isRoomDM || c.ownerId === user?.uid;
+                    const hideStats = !isRoomHost && isEnemy && (c.hideStats ?? true);
+                    const canEditToken = isRoomHost || c.ownerId === user?.uid;
                     const condList = Array.isArray(c.conditions) ? c.conditions : [];
                     const isPickerOpen = openConditionMenuTokenId === c.id;
 
                     // Скрываем невидимого врага из списка инициативы для игроков
-                    if (!isRoomDM && isEnemy && condList.includes('invisible')) {
+                    if (!isRoomHost && isEnemy && condList.includes('invisible')) {
                       return null;
                     }
 
