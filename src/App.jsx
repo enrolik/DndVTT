@@ -5224,7 +5224,7 @@ function LoreChronicleTab({
       )}
 
       {isDM && partyRosterOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           <div className="bg-slate-950/10 border border-orange-200/40 rounded-3xl max-w-5xl w-full h-[700px] flex flex-col overflow-hidden shadow-2xl my-auto">
             <div className="px-5 py-4 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -5234,7 +5234,7 @@ function LoreChronicleTab({
                 <div>
                   <h3 className="text-base font-bold text-orange-200 flex items-center gap-2">
                     Листы персонажей игроков
-                    <span className="px-2 py-0.5 rounded-md bg-orange-200 border border-orange-200/40 text-orange-200 text-[10px] font-mono uppercase">
+                    <span className="px-2 py-0.5 rounded-md bg-orange-200/20 border border-orange-200/40 text-orange-300 text-[10px] font-mono uppercase">
                       Только чтение
                     </span>
                   </h3>
@@ -5304,7 +5304,7 @@ function LoreChronicleTab({
                           <div className="font-bold text-sm truncate">
                             {c.name || 'Безымянный'}
                           </div>
-                          <div className="text-[11px] text-slate-400 truncate">
+                          <div className="text-[11px] text-slate-300 truncate">
                             {c.race || 'Раса'} • {c.className || 'Класс'} (ур. {c.level || 1})
                           </div>
                           <div className="text-[10px] text-purple-300/80 truncate mt-0.5">
@@ -5321,7 +5321,7 @@ function LoreChronicleTab({
                     <div className="shrink-0 p-5 pb-4 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 z-10">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3.5">
-                          <div className="w-14 h-14 rounded-2xl bg-slate-950 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
+                          <div className="w-14 h-14 rounded-2xl bg-slate-950/5 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
                             {inspectedChar.avatar ? (
                               <img
                                 src={inspectedChar.avatar}
@@ -5336,7 +5336,7 @@ function LoreChronicleTab({
                             <h4 className="text-xl font-extrabold text-amber-300">
                               {inspectedChar.name || 'Безымянный'}
                             </h4>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-slate-300">
                               {inspectedChar.race} • {inspectedChar.className} • Уровень{' '}
                               {inspectedChar.level || 1} • Игрок: {inspectedChar.ownerName}
                             </p>
