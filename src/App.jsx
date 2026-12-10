@@ -5320,233 +5320,237 @@ function LoreChronicleTab({
                 </div>
 
                 {inspectedChar && (
-                  <div className="lg:col-span-8 p-5 space-y-5 overflow-y-auto">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-14 h-14 rounded-2xl bg-slate-950 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
-                          {inspectedChar.avatar ? (
-                            <img
-                              src={inspectedChar.avatar}
-                              alt={inspectedChar.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Shield className="w-7 h-7 text-amber-400/50" />
-                          )}
-                        </div>
-                        <div>
-                          <h4 className="text-xl font-extrabold text-amber-300">
-                            {inspectedChar.name || 'Безымянный'}
-                          </h4>
-                          <p className="text-xs text-slate-400">
-                            {inspectedChar.race} • {inspectedChar.className} • Уровень{' '}
-                            {inspectedChar.level || 1} • Игрок: {inspectedChar.ownerName}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
-                        {[
-                          { id: 'main', label: 'Статы и Бой' },
-                          { id: 'spells', label: `Заклинания (${(inspectedChar.spells || []).length})` },
-                          { id: 'story', label: 'История' }
-                        ].map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setInspectedSubTab(t.id)}
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                              inspectedSubTab === t.id
-                                ? 'bg-amber-500 text-slate-950'
-                                : 'text-slate-400 hover:text-white'
-                            }`}
-                          >
-                            {t.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                        <span className="text-[10px] uppercase text-slate-400 block">КД</span>
-                        <span className="text-lg font-extrabold font-mono text-sky-300">
-                          {inspectedChar.ac ?? 10}
-                        </span>
-                      </div>
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                        <span className="text-[10px] uppercase text-slate-400 block">Хиты</span>
-                        <span className="text-lg font-extrabold font-mono text-rose-300">
-                          {inspectedChar.hpCurrent ?? 0}/{inspectedChar.hpMax ?? 0}
-                          {(inspectedChar.hpTemp || 0) > 0 && (
-                            <span className="text-xs text-sky-400 ml-1">+{inspectedChar.hpTemp}</span>
-                          )}
-                        </span>
-                      </div>
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                        <span className="text-[10px] uppercase text-slate-400 block">Скорость</span>
-                        <span className="text-lg font-extrabold font-mono text-emerald-300">
-                          {inspectedChar.speed ?? 30} фт.
-                        </span>
-                      </div>
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
-                        <span className="text-[10px] uppercase text-slate-400 block">Мастерство</span>
-                        <span className="text-lg font-extrabold font-mono text-amber-400">
-                          {formatMod(getProficiencyBonus(inspectedChar.level))}
-                        </span>
-                      </div>
-                    </div>
-
-                    {inspectedSubTab === 'main' && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                          {ABILITIES.map((ab) => {
-                            const score = inspectedChar.stats?.[ab.key] ?? 10;
-                            const mod = getModifier(score);
-                            return (
-                              <div
-                                key={ab.key}
-                                className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center"
-                              >
-                                <span className="text-[10px] font-bold text-slate-400 block">
-                                  {ab.short}
-                                </span>
-                                <span className="text-lg font-extrabold font-mono text-amber-400 block">
-                                  {formatMod(mod)}
-                                </span>
-                                <span className="text-[11px] font-mono text-slate-500">{score}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {(inspectedChar.classResources || []).length > 0 && (
-                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                              Ресурсы класса
-                            </span>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {inspectedChar.classResources.map((res) => (
-                                <div
-                                  key={res.id}
-                                  className="flex items-center justify-between text-xs bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2"
-                                >
-                                  <span className="font-semibold text-slate-200 truncate">
-                                    {res.name}
-                                  </span>
-                                  <span className="font-mono font-bold text-amber-300 shrink-0 ml-2">
-                                    {res.current ?? 0}/{res.max ?? 1}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {(inspectedChar.attacks || []).length > 0 && (
-                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                              Атаки
-                            </span>
-                            <div className="space-y-1.5">
-                              {inspectedChar.attacks.map((atk) => (
-                                <div
-                                  key={atk.id}
-                                  className="flex items-center justify-between text-xs bg-slate-900/5 backdrop-blur-xl border border-amber-200/35/80 rounded-lg px-3 py-2"
-                                >
-                                  <div>
-                                    <span className="font-bold text-slate-200">{atk.name}</span>{' '}
-                                    <span className="text-[11px] text-slate-500">({atk.type})</span>
-                                  </div>
-                                  <div className="font-mono text-xs">
-                                    <span className="text-amber-300 font-bold mr-2">{atk.bonus}</span>
-                                    <span className="text-rose-300 font-bold">{atk.damage}</span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
-                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                              Снаряжение и Монеты
-                            </span>
-                            <div className="text-[11px] font-mono text-amber-300">
-                              ПМ: {inspectedChar.currency?.pp || 0} • ЗМ: {inspectedChar.currency?.gp || 0} •
-                              СМ: {inspectedChar.currency?.sp || 0} • ММ: {inspectedChar.currency?.cp || 0}
-                            </div>
-                            <div
-                              className="text-xs text-slate-300 leading-relaxed"
-                              dangerouslySetInnerHTML={{
-                                __html: inspectedChar.equipment || '<span class="text-slate-500">Пусто</span>'
-                              }}
-                            />
-                          </div>
-
-                          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
-                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
-                              Способности и Черты
-                            </span>
-                            <div
-                              className="text-xs text-slate-300 leading-relaxed"
-                              dangerouslySetInnerHTML={{
-                                __html: inspectedChar.features || '<span class="text-slate-500">Не указаны</span>'
-                              }}
-                            />
-                            {inspectedChar.feats && (
-                              <div
-                                className="text-xs text-purple-200/90 leading-relaxed pt-2 border-t border-slate-800"
-                                dangerouslySetInnerHTML={{ __html: inspectedChar.feats }}
+                  <div className="lg:col-span-8 flex flex-col min-h-0 overflow-hidden">
+                    <div className="shrink-0 p-5 pb-4 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 space-y-4 z-10">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="w-14 h-14 rounded-2xl bg-slate-950 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
+                            {inspectedChar.avatar ? (
+                              <img
+                                src={inspectedChar.avatar}
+                                alt={inspectedChar.name}
+                                className="w-full h-full object-cover"
                               />
+                            ) : (
+                              <Shield className="w-7 h-7 text-amber-400/50" />
                             )}
                           </div>
+                          <div>
+                            <h4 className="text-xl font-extrabold text-amber-300">
+                              {inspectedChar.name || 'Безымянный'}
+                            </h4>
+                            <p className="text-xs text-slate-400">
+                              {inspectedChar.race} • {inspectedChar.className} • Уровень{' '}
+                              {inspectedChar.level || 1} • Игрок: {inspectedChar.ownerName}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    )}
 
-                    {inspectedSubTab === 'spells' && (
-                      <div className="space-y-3">
-                        {(inspectedChar.spells || []).length === 0 ? (
-                          <p className="text-xs text-slate-500 py-8 text-center">
-                            У персонажа нет записанных заклинаний.
-                          </p>
-                        ) : (
-                          (inspectedChar.spells || []).map((sp) => (
-                            <div
-                              key={sp.id}
-                              className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5"
+                        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                          {[
+                            { id: 'main', label: 'Статы и Бой' },
+                            { id: 'spells', label: `Заклинания (${(inspectedChar.spells || []).length})` },
+                            { id: 'story', label: 'История' }
+                          ].map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setInspectedSubTab(t.id)}
+                              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                                inspectedSubTab === t.id
+                                  ? 'bg-amber-500 text-slate-950'
+                                  : 'text-slate-400 hover:text-white'
+                              }`}
                             >
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold text-sm text-purple-300">{sp.name}</span>
-                                <span className="text-[11px] font-mono text-slate-400">
-                                  {Number(sp.level) === 0 ? 'Заговор' : `${sp.level} круг`} • {sp.school}
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
-                                {sp.description}
-                              </p>
-                            </div>
-                          ))
-                        )}
+                              {t.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    )}
 
-                    {inspectedSubTab === 'story' && (
-                      <div className="space-y-3 text-xs text-slate-300">
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
-                          <span className="font-bold text-emerald-400 block">Цели и Задачи</span>
-                          <p className="whitespace-pre-line">{inspectedChar.goals || 'Не указаны'}</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                          <span className="text-[10px] uppercase text-slate-400 block">КД</span>
+                          <span className="text-lg font-extrabold font-mono text-sky-300">
+                            {inspectedChar.ac ?? 10}
+                          </span>
                         </div>
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
-                          <span className="font-bold text-amber-400 block">История персонажа</span>
-                          <p className="whitespace-pre-line leading-relaxed">
-                            {inspectedChar.backstory || 'История пока не написана.'}
-                          </p>
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                          <span className="text-[10px] uppercase text-slate-400 block">Хиты</span>
+                          <span className="text-lg font-extrabold font-mono text-rose-300">
+                            {inspectedChar.hpCurrent ?? 0}/{inspectedChar.hpMax ?? 0}
+                            {(inspectedChar.hpTemp || 0) > 0 && (
+                              <span className="text-xs text-sky-400 ml-1">+{inspectedChar.hpTemp}</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                          <span className="text-[10px] uppercase text-slate-400 block">Скорость</span>
+                          <span className="text-lg font-extrabold font-mono text-emerald-300">
+                            {inspectedChar.speed ?? 30} фт.
+                          </span>
+                        </div>
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                          <span className="text-[10px] uppercase text-slate-400 block">Мастерство</span>
+                          <span className="text-lg font-extrabold font-mono text-amber-400">
+                            {formatMod(getProficiencyBonus(inspectedChar.level))}
+                          </span>
                         </div>
                       </div>
-                    )}
+                    </div>
+
+                    <div className="flex-1 p-5 space-y-5 overflow-y-auto">
+                      {inspectedSubTab === 'main' && (
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                            {ABILITIES.map((ab) => {
+                              const score = inspectedChar.stats?.[ab.key] ?? 10;
+                              const mod = getModifier(score);
+                              return (
+                                <div
+                                  key={ab.key}
+                                  className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center"
+                                >
+                                  <span className="text-[10px] font-bold text-slate-400 block">
+                                    {ab.short}
+                                  </span>
+                                  <span className="text-lg font-extrabold font-mono text-amber-400 block">
+                                    {formatMod(mod)}
+                                  </span>
+                                  <span className="text-[11px] font-mono text-slate-500">{score}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {(inspectedChar.classResources || []).length > 0 && (
+                            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                              <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                                Ресурсы класса
+                              </span>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {inspectedChar.classResources.map((res) => (
+                                  <div
+                                    key={res.id}
+                                    className="flex items-center justify-between text-xs bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2"
+                                  >
+                                    <span className="font-semibold text-slate-200 truncate">
+                                      {res.name}
+                                    </span>
+                                    <span className="font-mono font-bold text-amber-300 shrink-0 ml-2">
+                                      {res.current ?? 0}/{res.max ?? 1}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {(inspectedChar.attacks || []).length > 0 && (
+                            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                              <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                                Атаки
+                              </span>
+                              <div className="space-y-1.5">
+                                {inspectedChar.attacks.map((atk) => (
+                                  <div
+                                    key={atk.id}
+                                    className="flex items-center justify-between text-xs bg-slate-900/5 backdrop-blur-xl border border-amber-200/35/80 rounded-lg px-3 py-2"
+                                  >
+                                    <div>
+                                      <span className="font-bold text-slate-200">{atk.name}</span>{' '}
+                                      <span className="text-[11px] text-slate-500">({atk.type})</span>
+                                    </div>
+                                    <div className="font-mono text-xs">
+                                      <span className="text-amber-300 font-bold mr-2">{atk.bonus}</span>
+                                      <span className="text-rose-300 font-bold">{atk.damage}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                              <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                                Снаряжение и Монеты
+                              </span>
+                              <div className="text-[11px] font-mono text-amber-300">
+                                ПМ: {inspectedChar.currency?.pp || 0} • ЗМ: {inspectedChar.currency?.gp || 0} •
+                                СМ: {inspectedChar.currency?.sp || 0} • ММ: {inspectedChar.currency?.cp || 0}
+                              </div>
+                              <div
+                                className="text-xs text-slate-300 leading-relaxed"
+                                dangerouslySetInnerHTML={{
+                                  __html: inspectedChar.equipment || '<span class="text-slate-500">Пусто</span>'
+                                }}
+                              />
+                            </div>
+
+                            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                              <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                                Способности и Черты
+                              </span>
+                              <div
+                                className="text-xs text-slate-300 leading-relaxed"
+                                dangerouslySetInnerHTML={{
+                                  __html: inspectedChar.features || '<span class="text-slate-500">Не указаны</span>'
+                                }}
+                              />
+                              {inspectedChar.feats && (
+                                <div
+                                  className="text-xs text-purple-200/90 leading-relaxed pt-2 border-t border-slate-800"
+                                  dangerouslySetInnerHTML={{ __html: inspectedChar.feats }}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {inspectedSubTab === 'spells' && (
+                        <div className="space-y-3">
+                          {(inspectedChar.spells || []).length === 0 ? (
+                            <p className="text-xs text-slate-500 py-8 text-center">
+                              У персонажа нет записанных заклинаний.
+                            </p>
+                          ) : (
+                            (inspectedChar.spells || []).map((sp) => (
+                              <div
+                                key={sp.id}
+                                className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="font-bold text-sm text-purple-300">{sp.name}</span>
+                                  <span className="text-[11px] font-mono text-slate-400">
+                                    {Number(sp.level) === 0 ? 'Заговор' : `${sp.level} круг`} • {sp.school}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                                  {sp.description}
+                                </p>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+
+                      {inspectedSubTab === 'story' && (
+                        <div className="space-y-3 text-xs text-slate-300">
+                          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                            <span className="font-bold text-emerald-400 block">Цели и Задачи</span>
+                            <p className="whitespace-pre-line">{inspectedChar.goals || 'Не указаны'}</p>
+                          </div>
+                          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                            <span className="font-bold text-amber-400 block">История персонажа</span>
+                            <p className="whitespace-pre-line leading-relaxed">
+                              {inspectedChar.backstory || 'История пока не написана.'}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
